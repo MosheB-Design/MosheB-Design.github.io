@@ -154,3 +154,11 @@ a { color: inherit; }
   .card.feat h3 { font-size: 44px; }
   .card.feat .meta .num { font-size: 40px; }
 }
+
+/* contact: dark band */
+.contact-sec { background: var(--ink); color: #EDE6E1; }
+.contact-sec .sec { border-top-color: var(--gold); color: #F4EFEB; }
+.contact-list dt { color: var(--gold); }
+.contact-sec .btn.wa { background: var(--gold); color: var(--ink); }
+.contact-sec .btn.wa:hover { background: #E2C38E; }
+.site-foot { border-top: 0; }
