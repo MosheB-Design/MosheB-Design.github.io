@@ -162,3 +162,14 @@ a { color: inherit; }
 .contact-sec .btn.wa { background: var(--gold); color: var(--ink); }
 .contact-sec .btn.wa:hover { background: #E2C38E; }
 .site-foot { border-top: 0; }
+
+/* smaller portrait */
+.about .wrap { grid-template-columns: 300px 1fr; gap: 64px; }
+@media (max-width: 900px) {
+  .about .wrap { display: grid; grid-template-columns: 1fr 44%; gap: 0 18px; }
+  .about .wrap > div { display: contents; }
+  .about .wrap > div > * { grid-column: 1 / -1; }
+  .about .wrap > div > .sec { grid-column: 1; grid-row: 1; align-self: end; justify-self: start; margin: 0; }
+  .portrait { grid-column: 2; grid-row: 1; width: 100%; margin-bottom: 24px; }
+  .about .wrap > div > p { margin: 0 0 14px; }
+}
