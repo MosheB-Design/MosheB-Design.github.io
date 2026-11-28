@@ -29,7 +29,15 @@ a { color: inherit; }
 .top nav a:hover { color: var(--ochre); }
 
 /* intro */
-.intro { padding: 64px 0 8px; }
+.intro { padding: 30px 0 0; }
+@media (min-width: 901px) {
+  .intro-txt { display: flex; justify-content: space-between; align-items: flex-end; gap: 64px; }
+  .intro-b { max-width: 440px; padding-bottom: 4px; }
+  .intro-b .school { margin: 0 0 6px; }
+  .intro-b .intro-line { margin: 0; font-size: 19px; }
+  .intro .role { margin-bottom: 0; }
+  .intro-kick { margin-bottom: 12px; }
+}
 .intro .wrap { display: block; }
 .intro-txt { padding-bottom: 8px; }
 .intro-kick { font-size: 13px; letter-spacing: .18em; color: var(--ochre-text); margin: 0 0 18px; text-align: right; direction: ltr; unicode-bidi: plaintext; }
@@ -45,7 +53,8 @@ a { color: inherit; }
 
 /* sections */
 .sec { font-size: 32px; margin: 0 0 32px; padding-top: 16px; border-top: 2px solid var(--ink); display: inline-block; }
-.projects { padding: 56px 0; }
+.projects { padding: 28px 0 56px; }
+.projects .sec { margin-bottom: 22px; }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px 28px; }
 .card { text-decoration: none; display: block; }
 .card.feat { grid-column: 1 / -1; }
@@ -66,6 +75,9 @@ a { color: inherit; }
 .meta .num { font-family: 'Instrument Serif', Georgia, serif; font-size: 28px; color: var(--ochre); line-height: 1; }
 .meta h3 { font-size: 21px; margin: 6px 0 2px; }
 .meta p { margin: 0; font-size: 15px; color: #4A423D; }
+.tags { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tags li { font-size: 13px; line-height: 1; color: #4A423D; border: 1px solid #9E9088; padding: 5px 10px 6px; border-radius: 2px; white-space: nowrap; }
+.anchor { display: block; scroll-margin-top: 84px; }
 
 .about { background: var(--panel); padding: 72px 0; }
 .about .wrap { display: grid; grid-template-columns: 4fr 7fr; gap: 56px; align-items: start; }
@@ -133,3 +145,12 @@ a { color: inherit; }
   .site-foot .wrap { flex-direction: column; gap: 6px; }
 }
 .intro h1.latin, .meta h3.latin { text-align: right; }
+
+/* featured project: whole chair visible on desktop */
+@media (min-width: 901px) {
+  .card.feat { display: grid; grid-template-columns: 56% 1fr; }
+  .card.feat .thumb { aspect-ratio: 1556 / 1382; }
+  .card.feat .meta { align-content: center; padding: 40px 48px; }
+  .card.feat h3 { font-size: 44px; }
+  .card.feat .meta .num { font-size: 40px; }
+}
