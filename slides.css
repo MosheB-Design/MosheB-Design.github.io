@@ -136,3 +136,6 @@
 .pm .item .row { margin-top: 16px; }
 .pm figcaption { margin-top: 10px; }
 .pm .row { gap: 16px; margin-bottom: 22px; }
+
+.pm .fig.brushes img { max-height: 380px !important; }
+.pm .item .row.c1 .fig.cut img { max-height: 220px; }
