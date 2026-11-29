@@ -148,3 +148,49 @@
 .pm .scroll-hint { font-size: 13px; color: #6b5f57; margin: -10px 0 18px; }
 
 .pm .fig.tall-d img { max-height: 300px !important; width: auto !important; margin: 0 auto; display: block; }
+
+/* ---------- FLATFOLD desktop: roomy page layout ---------- */
+.fw { max-width: 1200px; margin: 0 auto; padding: 0 40px 24px; }
+@media (max-width: 760px) { .fw { display: none; } }
+.fw-sec { padding: 64px 0; border-top: 1px solid #B3A69E; }
+.fw-sec:first-child { border-top: 0; padding-top: 40px; }
+.fw figure { margin: 0; }
+.fw img { display: block; width: 100%; height: auto; }
+.fw figcaption { font-size: 15px; color: #4A423D; margin-top: 12px; line-height: 1.5; }
+.fw figcaption b { display: block; font-size: 16px; color: #2E2825; margin-bottom: 2px; }
+.fw .lab { font-size: 15px; font-weight: 700; color: #5A421C; margin: 0 0 12px; letter-spacing: .02em; }
+.fw .lead { font-size: 27px; line-height: 1.4; font-weight: 700; margin: 0 0 16px; max-width: 620px; }
+.fw .body { font-size: 18px; line-height: 1.7; margin: 0; max-width: 600px; }
+.fw h3 { font-size: 21px; margin: 0 0 6px; }
+.fw-txt { margin-bottom: 36px; }
+.fw-two { display: grid; grid-template-columns: 4fr 8fr; gap: 64px; align-items: center; }
+.fw-two .fw-txt { margin-bottom: 0; }
+.fw .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; margin: 32px 0 0; padding-top: 18px; border-top: 1px solid #9E9088; }
+.fw .facts dt { font-size: 14px; font-weight: 700; color: #5A421C; }
+.fw .facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 500; }
+.fw-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; margin-bottom: 8px; }
+.fw-cols .fw-txt { margin-bottom: 36px; }
+.fw-row { display: grid; gap: 28px; align-items: end; }
+.fw-pair { max-width: 920px; margin: 8px auto 0; }
+.fw-models { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 56px; }
+.fw-models figure > img { aspect-ratio: 232 / 268; object-fit: contain; background: #D1C7C1; padding: 24px; box-sizing: border-box; }
+.fw-sub { margin: 0 0 20px; }
+.fw-sk img { background: #fff; }
+.fw-mech { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.fw-panel { background: #D1C7C1; padding: 32px 32px 28px; display: flex; flex-direction: column; }
+.fw-panel .body { margin-bottom: 20px; }
+.fw-mimg { margin-top: auto; height: 340px; display: flex; align-items: center; justify-content: center; gap: 20px; }
+.fw-mimg img { width: auto; max-width: 100%; max-height: 340px; }
+.fw-uj figure:first-child { flex: 0 0 24%; }
+.fw-uj figure:last-child { flex: 1; }
+.fw-uj img { width: 100%; height: auto; object-fit: contain; }
+.fw-proto { display: grid; grid-template-columns: 3fr 9fr; gap: 56px; align-items: end; padding: 40px 0; }
+.fw-proto + .fw-proto { border-top: 1px solid #C9BEB7; }
+.fw-proto .fw-sub { align-self: center; }
+.fw-protoimgs { gap: 48px; max-height: none; }
+.fw-dims { max-width: 1060px; margin: 8px auto 40px; gap: 48px; }
+.fw-thick { max-width: 1000px; margin: 0 auto; }
+.fw-seq { margin: 8px 0 48px; }
+.fw-seq figcaption { text-align: center; }
+.fw-end { margin-top: 8px; }
+.fw-end .fw-txt { margin-bottom: 0; }
