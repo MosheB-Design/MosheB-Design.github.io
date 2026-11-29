@@ -162,7 +162,6 @@ a { color: inherit; }
 .intro h1.latin, .meta h3.latin { text-align: right; }
 
 /* featured project: whole chair visible, text panel composed beside it */
-.go { display: none; }
 @media (min-width: 700px) {
   .card.feat { display: grid; grid-template-columns: 60% 1fr; }
   .card.feat .thumb { aspect-ratio: 1556 / 1382; }
@@ -170,16 +169,15 @@ a { color: inherit; }
   .card.feat .meta .num { font-size: 56px; margin-bottom: 12px; }
   .card.feat h3 { font-size: 46px; margin: 0 0 4px; }
   .card.feat .tags { margin-top: 14px; }
-  .go { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; margin-top: 36px; border-radius: 50%; border: 1.5px solid var(--ink); font-size: 22px; line-height: 1; transition: background .25s, color .25s, transform .25s; }
-  .go svg { display: block; }
-  .card.feat:hover .go { background: var(--ink); color: var(--panel); transform: translateX(-4px); }
+  .card.feat .go { width: 52px; height: 52px; margin-top: 36px; }
+  .card.feat .go svg { width: 22px; height: 22px; }
 }
 @media (min-width: 700px) and (max-width: 900px) {
   .card.feat { grid-template-columns: 58% 1fr; }
   .card.feat .meta { padding: 28px 28px; }
   .card.feat .meta .num { font-size: 40px; }
   .card.feat h3 { font-size: 32px; }
-  .go { margin-top: 24px; width: 44px; height: 44px; }
+  .card.feat .go { margin-top: 24px; width: 44px; height: 44px; }
 }
 
 /* contact: dark band */
@@ -230,4 +228,24 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* arrow circle on every project card */
+.go { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--ink); color: var(--ink); transition: background .25s, color .25s, transform .25s; }
+.go svg { display: block; width: 18px; height: 18px; }
+.card:hover .go { background: var(--ink); color: var(--panel); transform: translateX(-3px); }
+@media (min-width: 700px) {
+  .card:not(.feat) .meta { grid-template-columns: auto 1fr auto; grid-template-areas: "num title title" "num tags go"; }
+  .card:not(.feat) .meta .num { grid-area: num; }
+  .card:not(.feat) .meta h3 { grid-area: title; }
+  .card:not(.feat) .meta .tags { grid-area: tags; }
+  .card:not(.feat) .go { grid-area: go; align-self: end; margin-inline-start: 10px; }
+}
+@media (max-width: 699px) {
+  .meta { grid-template-columns: 1fr auto; grid-template-areas: "num go" "title title" "tags tags"; align-items: center; }
+  .meta .num { grid-area: num; }
+  .meta h3 { grid-area: title; }
+  .meta .tags { grid-area: tags; }
+  .go { grid-area: go; width: 30px; height: 30px; }
+  .go svg { width: 15px; height: 15px; }
 }
