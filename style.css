@@ -26,7 +26,6 @@ a { color: inherit; }
 .brand { text-decoration: none; font-weight: 700; font-size: 20px; }
 .brand span { font-weight: 400; color: var(--ochre-text); margin-inline-start: 8px; font-size: 16px; }
 .top nav a { position: relative; text-decoration: none; margin-inline-start: 28px; font-size: 16px; padding: 10px 0; }
-.top nav a:hover { color: var(--ochre); }
 .top nav a[aria-current]::after { content: ""; position: absolute; right: 0; left: 0; bottom: 4px; height: 2px; background: var(--ochre); }
 
 /* intro */
@@ -45,12 +44,10 @@ a { color: inherit; }
 .intro-line { font-size: 20px; margin: 22px 0 0; max-width: 560px; color: #3a322d; }
 .intro-links { display: flex; gap: 12px; margin: 28px 0 0; flex-wrap: wrap; }
 .btn.ghost { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
-.btn.ghost:hover { background: var(--ink); color: var(--bg); }
 .intro h1 { font-size: clamp(48px, 7vw, 88px); line-height: 1; margin: 0; font-weight: 700; }
 .role { font-size: 28px; margin: 14px 0 4px; }
 .school { margin: 0 0 8px; color: #4A423D; }
 .btn { display: inline-block; background: var(--ink); color: var(--bg); text-decoration: none; padding: 12px 28px; font-weight: 500; }
-.btn:hover { background: var(--ochre); }
 
 /* sections */
 .sec { font-size: 32px; margin: 0 0 32px; padding-top: 16px; border-top: 2px solid var(--ink); display: inline-block; }
@@ -64,9 +61,7 @@ a { color: inherit; }
 .thumb { aspect-ratio: 4 / 3; overflow: hidden; background: var(--panel); }
 .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
 .thumb.cut img { object-fit: contain; padding: 18px; }
-.card:hover .thumb img { transform: scale(1.03); }
 .card { background: var(--panel); box-shadow: 0 1px 0 rgba(46,40,37,.08); transition: box-shadow .25s; }
-.card:hover { box-shadow: 0 6px 24px rgba(46,40,37,.18); }
 .meta { padding: 14px 18px 20px; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: baseline; }
 .meta .num { grid-row: 1 / 3; }
 .meta h3 { margin: 0 0 2px; }
@@ -98,7 +93,6 @@ a { color: inherit; }
 .contact-sec p { font-size: 22px; margin: 6px 0; }
 .btn.wa { display: inline-flex; align-items: center; gap: 10px; margin-top: 30px; }
 .contact-sec a { text-decoration: none; }
-.contact-sec a:hover { text-decoration: underline; }
 
 .site-foot { border-top: 1px solid var(--rule); padding: 22px 0; font-size: 13px; }
 .site-foot .wrap { display: flex; justify-content: space-between; letter-spacing: .08em; }
@@ -118,11 +112,7 @@ a { color: inherit; }
 .pn-k { font-size: 13px; font-weight: 700; color: var(--ochre-text); }
 .pn-t { font-size: 21px; font-weight: 700; line-height: 1.3; transition: color .2s; }
 .pn-a { display: inline-block; transition: transform .2s; }
-.pn-prev:hover .pn-t, .pn-next:hover .pn-t { color: var(--ochre); }
-.pn-prev:hover .pn-a { transform: translateX(4px); }
-.pn-next:hover .pn-a { transform: translateX(-4px); }
 .pn-all { font-size: 15px; font-weight: 500; padding-bottom: 3px; border-bottom: 1px solid var(--rule); align-self: end; }
-.pn-all:hover { color: var(--ochre); border-color: var(--ochre); }
 
 @media (max-width: 900px) {
   .intro-line { font-size: 18px; }
@@ -182,7 +172,6 @@ a { color: inherit; }
 .contact-sec .sec { border-top-color: var(--gold); color: #F4EFEB; }
 .contact-list dt { color: var(--gold); }
 .contact-sec .btn.wa { background: var(--gold); color: var(--ink); }
-.contact-sec .btn.wa:hover { background: #E2C38E; }
 .site-foot { border-top: 0; }
 
 /* about: smaller portrait; on phones the heading sits beside it, aligned to its top edge */
@@ -213,12 +202,10 @@ h1, h2, h3, .role, .lead, .pn-t { text-wrap: balance; }
 p, dd, figcaption { text-wrap: pretty; }
 .contact-list dt { letter-spacing: 0; font-size: 14px; }
 .card h3 { transition: color .25s; }
-.card:hover h3 { color: var(--ochre-text); }
 
 /* footer: one dark ending on every page */
 .site-foot { background: var(--ink); color: #A99D96; padding: 26px 0; }
 .site-foot a { color: #EDE6E1; }
-.site-foot a:hover { color: var(--gold); }
 main:has(> .contact-sec:last-child) + .site-foot .wrap { border-top: 1px solid rgba(237, 230, 225, .14); padding-top: 24px; }
 main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 
@@ -231,8 +218,6 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 .meta { position: relative; }
 .go { position: absolute; top: 0; bottom: 0; left: 0; width: 40px; display: flex; align-items: center; justify-content: center; background: rgba(46, 40, 37, .07); color: var(--ink); transition: background .25s, color .25s; }
 .go svg { display: block; width: 20px; height: 20px; transition: transform .25s; }
-.card:hover .go { background: var(--ink); color: var(--panel); }
-.card:hover .go svg { transform: translateX(-3px); }
 .card:not(.feat) { display: flex; flex-direction: column; }
 .card:not(.feat) .meta { flex: 1; padding-left: 56px; }
 @media (min-width: 700px) and (max-width: 900px) { .card:not(.feat) .meta { padding-left: 50px; } }
@@ -243,3 +228,24 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   .go { width: 30px; }
   .go svg { width: 16px; height: 16px; }
 }
+
+/* hover effects only where there is a mouse: on touch screens a tap must not leave a card looking selected */
+@media (hover: hover) and (pointer: fine) {
+  .top nav a:hover { color: var(--ochre); }
+  .btn.ghost:hover { background: var(--ink); color: var(--bg); }
+  .btn:hover { background: var(--ochre); }
+  .card:hover .thumb img { transform: scale(1.03); }
+  .card:hover { box-shadow: 0 6px 24px rgba(46,40,37,.18); }
+  .contact-sec a:hover { text-decoration: underline; }
+  .pn-prev:hover .pn-t, .pn-next:hover .pn-t { color: var(--ochre); }
+  .pn-prev:hover .pn-a { transform: translateX(4px); }
+  .pn-next:hover .pn-a { transform: translateX(-4px); }
+  .pn-all:hover { color: var(--ochre); border-color: var(--ochre); }
+  .contact-sec .btn.wa:hover { background: #E2C38E; }
+  .card:hover h3 { color: var(--ochre-text); }
+  .site-foot a:hover { color: var(--gold); }
+  .card:hover .go { background: var(--ink); color: var(--panel); }
+  .card:hover .go svg { transform: translateX(-3px); }
+}
+/* touch: brief feedback while the finger is down */
+.card:active .go { background: var(--ink); color: var(--panel); }
