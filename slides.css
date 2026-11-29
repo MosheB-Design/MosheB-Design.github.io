@@ -234,3 +234,18 @@ html.lb-open { overflow: hidden; }
 .ph { padding-inline: 32px; }
 .ph .wrap { max-width: calc(var(--max) - 64px); padding-inline: 0; }
 @media (max-width: 900px) { .ph { padding-inline: 20px; } }
+
+/* FLATFOLD desktop: equal mechanism images, prototypes that fit the screen, grip-hole close-up */
+.fw-phead { display: flex; align-items: flex-start; gap: 20px; }
+.fw-phead > div { flex: 1; }
+.fw-ujref { flex: 0 0 96px; margin: 4px 0 0; }
+.fw-ujref img { width: 96px; height: auto; }
+.fw-protoimgs { display: flex !important; justify-content: center; align-items: flex-end; gap: 56px; }
+.fw-protoimgs figure { flex: 0 0 auto; }
+.fw-protoimgs img { width: auto; height: min(560px, calc(100vh - 230px)); }
+.fw-end { align-items: center; }
+.fw-hole { background: #D1C7C1; overflow: hidden; }
+.fw-hole img { width: 100%; height: auto; display: block; }
+@media (max-width: 1149px) {
+  .fw-protoimgs img { height: min(480px, calc(100vh - 230px)); }
+}
