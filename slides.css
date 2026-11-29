@@ -63,7 +63,7 @@
 
 /* page header, once per project */
 .ph { padding: 44px 0 32px; }
-.ph .wrap { display: flex; align-items: flex-end; gap: 28px; border-bottom: 2px solid #2E2825; padding-bottom: 22px; max-width: 1600px; }
+.ph .wrap { display: flex; align-items: flex-end; gap: 28px; border-bottom: 2px solid #2E2825; padding-bottom: 22px; max-width: var(--max); }
 .ph .num { white-space: nowrap; font-family: "Instrument Serif", Georgia, serif; font-size: clamp(52px, 8vw, 120px); color: #6E5226; line-height: .8; }
 .ph h1 { font-size: clamp(32px, 4.4vw, 60px); line-height: 1.1; margin: 0 0 6px; }
 .ph h1.latin { text-align: right; }
@@ -150,7 +150,7 @@
 .pm .fig.tall-d img { max-height: 300px !important; width: auto !important; margin: 0 auto; display: block; }
 
 /* ---------- FLATFOLD desktop: roomy page layout ---------- */
-.fw { max-width: 1200px; margin: 0 auto; padding: 0 40px 24px; }
+.fw { max-width: var(--max); margin: 0 auto; padding: 0 32px 24px; }
 @media (max-width: 760px) { .fw { display: none; } }
 .fw-sec { padding: 64px 0; border-top: 1px solid #B3A69E; }
 .fw-sec:first-child { border-top: 0; padding-top: 40px; }
@@ -158,7 +158,7 @@
 .fw img { display: block; width: 100%; height: auto; }
 .fw figcaption { font-size: 15px; color: #4A423D; margin-top: 12px; line-height: 1.5; }
 .fw figcaption b { display: block; font-size: 16px; color: #2E2825; margin-bottom: 2px; }
-.fw .lab { font-size: 15px; font-weight: 700; color: #5A421C; margin: 0 0 12px; letter-spacing: .02em; }
+.fw .lab { font-size: 15px; font-weight: 700; color: #5A421C; margin: 0 0 12px; }
 .fw .lead { font-size: 27px; line-height: 1.4; font-weight: 700; margin: 0 0 16px; max-width: 620px; }
 .fw .body { font-size: 18px; line-height: 1.7; margin: 0; max-width: 600px; }
 .fw h3 { font-size: 21px; margin: 0 0 6px; }
@@ -194,3 +194,43 @@
 .fw-seq figcaption { text-align: center; }
 .fw-end { margin-top: 8px; }
 .fw-end .fw-txt { margin-bottom: 0; }
+
+/* ---------- tablets: a readable column instead of scaled-down slides ---------- */
+@media (max-width: 1149px) {
+  .desk { display: none; }
+  .pm { display: block; }
+  .fw-two { grid-template-columns: 5fr 7fr; gap: 40px; }
+  .fw .lead { font-size: 24px; }
+  .fw-cols { gap: 40px; }
+  .fw-proto { grid-template-columns: 1fr; gap: 20px; }
+  .fw-mimg { height: 280px; }
+  .fw-mimg img { max-height: 280px; }
+}
+@media (min-width: 900px) { .web .pm { display: none; } }
+@media (max-width: 899px) { .fw { display: none; } }
+@media (min-width: 761px) and (max-width: 1149px) {
+  .pm { max-width: 760px; }
+  .pm .lead { font-size: 24px; }
+  .pm .body, .pm .steps p { font-size: 17px; }
+  .pm figcaption { font-size: 15px; }
+  .pm .row.scroll .fig { flex-basis: 46%; }
+  .pm .fig.cut img, .pm .fig.wide img { max-height: 520px; }
+}
+.pm > :first-child { margin-top: 12px !important; }
+@media (max-width: 760px) {
+  .ph { padding: 26px 0 8px; }
+}
+
+/* ---------- enlarged view of any project image ---------- */
+img.zoomable { cursor: zoom-in; }
+.lb { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 64px 24px 24px; background: rgba(28, 24, 22, .94); cursor: zoom-out; }
+.lb[hidden] { display: none; }
+.lb img { width: auto; height: auto; max-width: min(1400px, 100%); max-height: 100%; object-fit: contain; background: #DED6D1; box-shadow: 0 12px 48px rgba(0, 0, 0, .4); }
+.lb-x { position: absolute; top: 12px; left: 12px; width: 48px; height: 48px; border: 0; background: transparent; color: #EDE6E1; font-size: 38px; line-height: 1; cursor: pointer; }
+.lb-x:focus-visible { outline: 2px solid var(--gold); }
+html.lb-open { overflow: hidden; }
+
+/* project header: same text edge and rule length as the rest of the site */
+.ph { padding-inline: 32px; }
+.ph .wrap { max-width: calc(var(--max) - 64px); padding-inline: 0; }
+@media (max-width: 900px) { .ph { padding-inline: 20px; } }
