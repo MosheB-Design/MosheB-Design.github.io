@@ -18,7 +18,7 @@
 <link rel="canonical" href="https://mosheb-design.github.io/projects/bike.html">
 <meta property="og:url" content="https://mosheb-design.github.io/projects/bike.html">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&family=Instrument+Serif&family=Work+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../style.css?v=916bf74b"><link rel="stylesheet" href="../slides.css?v=916bf74b">
+<link rel="stylesheet" href="../style.css?v=813b4ecb"><link rel="stylesheet" href="../slides.css?v=813b4ecb">
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -31,10 +31,46 @@
 </main>
 <footer class="site-foot"><div class="wrap"><span class="latin">MOSHE BARIACH · INDUSTRIAL DESIGN</span><span><a href="mailto:moshe.b.design@gmail.com" class="latin">moshe.b.design@gmail.com</a></span></div></footer>
 <script>
-function fit(){document.querySelectorAll('.stage').forEach(function(st){var w=st.parentElement.clientWidth;var W=parseFloat(st.style.width);st.style.transform='scale('+(w/W)+')';});}
-function center(){document.querySelectorAll('.slide .stage').forEach(function(st){var els=st.querySelectorAll(':scope>[data-pe]');if(!els.length)return;var t=1e9,b=-1e9;els.forEach(function(x){x.style.translate='';t=Math.min(t,x.offsetTop);b=Math.max(b,x.offsetTop+x.offsetHeight);});var d=Math.round((1080-(b-t))/2-t);if(d>0)els.forEach(function(x){x.style.translate='0 '+d+'px';});});}
-window.addEventListener('resize',fit);window.addEventListener('load',function(){fit();center();});fit();
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(center);
+/* Desktop slides: trim the empty top and bottom of each 1920x1080 slide, centre the photo side and the text panel
+   vertically in what remains, and scale the slide so it fits both the page width and the height of the screen. */
+function layout(){
+  var avail=Math.max(420,innerHeight-(document.querySelector('.top')||{offsetHeight:0}).offsetHeight-40),items=[];
+  document.querySelectorAll('.desk .sl').forEach(function(sec){
+    var sl=sec.querySelector('.slide'),st=sec.querySelector('.stage');if(!sl||!st)return;
+    var W=parseFloat(st.style.width)||1920,bg=null,L=[],P=[];
+    st.style.transform='none';st.style.height='1080px';
+    var o=st.getBoundingClientRect();
+    [].forEach.call(st.children,function(c){
+      c.style.translate='';
+      var r=c.getBoundingClientRect();c._t=r.top-o.top;c._h=r.height;
+      if(c.dataset.bg||(c.tagName==='DIV'&&/background/.test(c.getAttribute('style')||'')&&c.offsetWidth>=700&&r.height>=1000)){c.dataset.bg='1';bg=c;return;}
+      if(!r.height)return;
+      (c.hasAttribute('data-pe')?P:L).push(c);
+    });
+    function box(a){var t=1e9,b=-1e9;a.forEach(function(x){t=Math.min(t,x._t);b=Math.max(b,x._t+x._h);});return a.length?{t:t,h:b-t}:{t:0,h:0};}
+    var l=box(L),p=box(P),pad=72;
+    var bleed=l.t<=8||l.t+l.h>=1072;   /* a photo meant to run off the slide edge: keep the full slide */
+    var H=bleed?1080:Math.min(1080,Math.max(l.h,p.h)+2*pad);
+    var dl=bleed?0:Math.round((H-l.h)/2-l.t),dp=Math.round((H-p.h)/2-p.t);
+    L.forEach(function(x){x.style.translate='0 '+dl+'px';});
+    P.forEach(function(x){x.style.translate='0 '+dp+'px';});
+    if(bg){bg.style.top='0px';bg.style.height=H+'px';}
+    st.style.height=H+'px';
+    items.push({sec:sec,sl:sl,st:st,W:W,H:H});
+  });
+  if(!items.length)return;
+  /* one scale for every slide of the page, so panels line up; the tallest slide fits the screen */
+  var wAvail=Math.min(items[0].sec.parentElement.clientWidth,1600),maxH=0;
+  items.forEach(function(it){maxH=Math.max(maxH,it.H);});
+  var s=Math.min(wAvail/items[0].W,avail/maxH);
+  items.forEach(function(it){
+    it.sec.style.maxWidth=Math.floor(it.W*s)+'px';
+    it.sl.style.aspectRatio='auto';it.sl.style.height=Math.round(it.H*s)+'px';
+    it.st.style.transform='scale('+s+')';
+  });
+}
+window.addEventListener('resize',layout);window.addEventListener('load',layout);layout();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
 window.addEventListener('load',function(){var a=location.hash&&document.getElementById(location.hash.slice(1));if(a&&a.offsetParent)a.scrollIntoView();});
 </script>
 <script>
