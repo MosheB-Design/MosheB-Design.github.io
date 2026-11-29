@@ -244,10 +244,12 @@ html.lb-open { overflow: hidden; }
 .fw-protoimgs figure { flex: 0 0 auto; }
 .fw-protoimgs img { width: auto; height: min(560px, calc(100vh - 230px)); }
 .fw-end { align-items: center; }
-/* the detail sits in a panel with its cut edges flush to the panel's left and bottom, so the chair reads as continuing beyond it */
-.fw-hole { background: #D1C7C1; overflow: hidden; width: 100%; max-width: 400px; justify-self: end; padding: 0; }
+/* grip hole: text and detail share one long panel; the detail's cut edges sit flush on the panel's left and bottom edges */
+.fw-end { display: grid; grid-template-columns: 1fr 400px; gap: 48px; align-items: stretch; background: #D1C7C1; padding: 0; overflow: hidden; }
+.fw-end .fw-txt { align-self: center; margin: 0; padding-block: 40px; padding-inline-start: 48px; }
+.fw-hole { width: 400px; max-width: none; align-self: end; margin: 0; }
 .fw-hole img { width: 100%; height: auto; display: block; }
 @media (max-width: 1149px) {
   .fw-protoimgs img { height: min(480px, calc(100vh - 230px)); }
 }
-.fw-end { margin-top: 40px; }
+.fw-end { margin-top: 48px; }
