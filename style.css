@@ -249,3 +249,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 }
 /* touch: brief feedback while the finger is down */
 .card:active .go { background: var(--ink); color: var(--panel); }
+
+/* about: a clear break between the personal text and the education / skills facts */
+.cv { margin-top: 48px; padding-top: 36px; border-top: 1px solid #A99D96; }
+@media (max-width: 699px) { .cv { margin-top: 36px; padding-top: 28px; gap: 28px; } }
