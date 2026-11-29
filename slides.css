@@ -244,8 +244,10 @@ html.lb-open { overflow: hidden; }
 .fw-protoimgs figure { flex: 0 0 auto; }
 .fw-protoimgs img { width: auto; height: min(560px, calc(100vh - 230px)); }
 .fw-end { align-items: center; }
-.fw-hole { background: #D1C7C1; overflow: hidden; }
+/* the detail sits in a panel with its cut edges flush to the panel's left and bottom, so the chair reads as continuing beyond it */
+.fw-hole { background: #D1C7C1; overflow: hidden; width: 100%; max-width: 400px; justify-self: end; padding: 0; }
 .fw-hole img { width: 100%; height: auto; display: block; }
 @media (max-width: 1149px) {
   .fw-protoimgs img { height: min(480px, calc(100vh - 230px)); }
 }
+.fw-end { margin-top: 40px; }
