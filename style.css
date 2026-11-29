@@ -227,18 +227,19 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
-/* arrow circle on every project card: same size, same corner, same inset everywhere */
-.card { position: relative; }
-.go { position: absolute; left: 18px; bottom: 18px; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid var(--ink); color: var(--ink); transition: background .25s, color .25s, transform .25s; }
-.go svg { display: block; width: 18px; height: 18px; }
-.card:hover .go { background: var(--ink); color: var(--panel); transform: translateX(-3px); }
-.card:not(.feat) .meta { padding-left: 68px; }
-@media (min-width: 700px) and (max-width: 900px) {
-  .card:not(.feat) .meta { padding-left: 18px; padding-bottom: 66px; }
-}
+/* "go" strip: a narrow full-height bar on the left edge of every card's text area, with an abstract chevron */
+.meta { position: relative; }
+.go { position: absolute; top: 0; bottom: 0; left: 0; width: 40px; display: flex; align-items: center; justify-content: center; background: rgba(46, 40, 37, .07); color: var(--ink); transition: background .25s, color .25s; }
+.go svg { display: block; width: 20px; height: 20px; transition: transform .25s; }
+.card:hover .go { background: var(--ink); color: var(--panel); }
+.card:hover .go svg { transform: translateX(-3px); }
+.card:not(.feat) { display: flex; flex-direction: column; }
+.card:not(.feat) .meta { flex: 1; padding-left: 56px; }
+@media (min-width: 700px) and (max-width: 900px) { .card:not(.feat) .meta { padding-left: 50px; } }
 @media (max-width: 699px) {
-  .card:not(.feat) .meta { align-self: stretch; align-content: start; padding: 14px 14px 56px; }
-  .card.feat .meta { padding-left: 58px; }
-  .go { left: 14px; bottom: 14px; width: 30px; height: 30px; }
-  .go svg { width: 15px; height: 15px; }
+  .card:not(.feat) { display: grid; }
+  .card:not(.feat) .meta { align-self: stretch; align-content: center; padding: 12px 14px 12px 42px; }
+  .card.feat .meta { padding-left: 42px; }
+  .go { width: 30px; }
+  .go svg { width: 16px; height: 16px; }
 }
