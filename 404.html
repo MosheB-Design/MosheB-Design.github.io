@@ -16,7 +16,7 @@
 <meta name="twitter:card" content="summary_large_image">
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;700&family=Instrument+Serif&family=Work+Sans:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/style.css?v=29ca33ca">
+<link rel="stylesheet" href="/style.css?v=364d46a6">
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -50,6 +50,29 @@
     im.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();open(im);}});});
   lb.addEventListener('click',close);
   document.addEventListener('keydown',function(ev){if(!lb.hidden&&ev.key==='Escape')close();});
+})();
+(function(){
+  var strips=document.querySelectorAll('.pm .row.scroll, .bx-proc, .pm .ffd-imgs');if(!strips.length)return;
+  var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  strips.forEach(function(c){
+    var figs=[].slice.call(c.children).filter(function(f){return f.tagName==='FIGURE';});if(figs.length<2)return;
+    var bar=document.createElement('div');bar.className='sw';bar.hidden=true;
+    bar.innerHTML='<span class="sw-dots">'
+      +figs.map(function(_,i){return '<button type="button" aria-label="תמונה '+(i+1)+' מתוך '+figs.length+'"></button>';}).join('')+'</span>';
+    c.parentNode.insertBefore(bar,c.nextSibling);
+    var btns=[].slice.call(bar.querySelectorAll('button')),touched=false;
+    function cur(){var r=c.getBoundingClientRect(),mid=r.left+r.width/2,best=0,bd=1e9;figs.forEach(function(f,i){var b=f.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-mid);if(d<bd){bd=d;best=i;}});return best;}
+    function upd(){var k=cur();btns.forEach(function(b,i){b.classList.toggle('on',i===k);if(i===k)b.setAttribute('aria-current','true');else b.removeAttribute('aria-current');});}
+    btns.forEach(function(b,i){b.addEventListener('click',function(){touched=true;var r=c.getBoundingClientRect(),f=figs[i].getBoundingClientRect();c.scrollBy({left:(f.left+f.width/2)-(r.left+r.width/2),behavior:rm?'auto':'smooth'});});});
+    var raf;c.addEventListener('scroll',function(){cancelAnimationFrame(raf);raf=requestAnimationFrame(upd);},{passive:true});
+    ['pointerdown','touchstart','wheel'].forEach(function(ev){c.addEventListener(ev,function(){touched=true;},{passive:true});});
+    function chk(){bar.hidden=!(c.offsetParent&&c.scrollWidth>c.clientWidth+4);if(!bar.hidden)upd();}
+    chk();window.addEventListener('resize',chk);window.addEventListener('load',chk);
+    if(!rm&&'IntersectionObserver' in window){var io=new IntersectionObserver(function(es){es.forEach(function(en){
+      if(!en.isIntersecting||bar.hidden)return;io.disconnect();
+      setTimeout(function(){if(touched)return;c.classList.add('sw-nudge');setTimeout(function(){c.classList.remove('sw-nudge');},1300);},350);
+    });},{threshold:.6});io.observe(c);}
+  });
 })();
 </script>
 </body>

@@ -297,3 +297,13 @@ html.lb-open { overflow: hidden; }
 .pm .ffd-imgs figure { flex: 0 0 auto; width: 72%; scroll-snap-align: center; }
 .pm .ffd-imgs img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
 @media (min-width: 600px) { .pm .ffd-imgs figure { width: 44%; } }
+/* phone strips: make the sideways swipe obvious without words (peek + dots + a one-time nudge) */
+.sw { display: flex; justify-content: center; margin: 8px 0 2px; }
+.sw[hidden] { display: none; }
+.sw-dots { display: inline-flex; align-items: center; }
+.sw-dots button { width: 22px; height: 28px; padding: 0; border: 0; background: none; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.sw-dots button::before { content: ""; width: 8px; height: 8px; border-radius: 4px; background: #A99D96; transition: width .2s, background .2s; }
+.sw-dots button.on::before { width: 20px; background: #2E2825; }
+.sw-nudge > figure { animation: sw-nudge 1.2s ease-in-out; }
+@keyframes sw-nudge { 0%, 100% { transform: none; } 35% { transform: translateX(36px); } 60% { transform: translateX(36px); } }
+@media (prefers-reduced-motion: reduce) { .sw-nudge > figure { animation: none; } }
