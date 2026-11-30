@@ -284,3 +284,16 @@ html.lb-open { overflow: hidden; }
 }
 .bx .nw { white-space: nowrap; }
 @media (min-width: 700px) { .bx-proc { gap: 24px; } .bx-txt .lead .nw { display: block; } }
+/* FLATFOLD stage 1: early sitting test + first all-red version */
+.ffd figure { margin: 0; }
+.ffd img { display: block; }
+.ffd-txt h4 { font-size: 18px; font-weight: 700; margin: 0 0 8px; color: #2E2825; }
+.fw .ffd { grid-column: 1 / -1; display: grid; grid-template-columns: 3fr 9fr; gap: 56px; align-items: center; background: var(--panel); padding: 40px 48px; margin-top: 24px; }
+.fw .ffd-imgs { gap: 32px; width: min(100%, 700px); margin-inline: auto; align-items: start; }
+.fw .ffd-imgs img { width: 100%; height: auto; }
+.pm .ffd { background: #D1C7C1; padding: 18px 18px 16px; margin: -22px 0 22px; border-top: 1px solid #B9ADA6; }
+.pm .ffd-txt h4 { font-size: 16px; }
+.pm .ffd-imgs { display: flex !important; align-items: flex-start; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 14px -18px 0; padding: 0 18px 6px; }
+.pm .ffd-imgs figure { flex: 0 0 auto; width: 72%; scroll-snap-align: center; }
+.pm .ffd-imgs img { width: 100%; height: auto; aspect-ratio: 3 / 4; object-fit: cover; }
+@media (min-width: 600px) { .pm .ffd-imgs figure { width: 44%; } }
