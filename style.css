@@ -275,3 +275,11 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   .pn-all { grid-column: 1 / -1; grid-row: 2; justify-self: stretch; justify-content: center; padding: 15px 20px; font-size: 16px; }
   .pn-t { font-size: 17px; }
 }
+
+/* end of the project: a clear rule and space before the navigation; the all-projects button as tall as the boxes */
+.pn { border-top: 2px solid var(--ink); margin-top: 72px; padding-top: 40px; }
+.pn-all { align-self: stretch; justify-content: center; min-width: 220px; padding: 0 28px; font-size: 16px; }
+@media (max-width: 699px) {
+  .pn { margin-top: 48px; padding-top: 28px; }
+  .pn-all { min-width: 0; padding: 15px 20px; }
+}
