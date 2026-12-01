@@ -319,3 +319,5 @@ html.lb-open { overflow: hidden; }
 .bx-sc img { width: 100%; height: auto; display: block; }
 .fw .bx-sc { width: min(100%, 1100px); margin-inline: auto; }
 .pm .bx-sc-row + .bx-sc-row { margin-top: 24px; }
+.bx-sc figure { display: flex; flex-direction: column-reverse; }
+.bx-sc figcaption { margin: 0 0 10px; }
