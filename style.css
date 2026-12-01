@@ -223,7 +223,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 @media (min-width: 700px) and (max-width: 900px) { .card:not(.feat) .meta { padding-left: 50px; } }
 @media (max-width: 699px) {
   .card:not(.feat) { display: grid; }
-  .card:not(.feat) .meta { align-self: stretch; align-content: center; padding: 12px 14px 12px 42px; }
+  .card:not(.feat) .meta { align-self: stretch; align-content: start; padding: 26px 14px 12px 42px; }  /* number and title at the same height in every card; extra tag lines go downward */
   .card.feat .meta { padding-left: 42px; }
   .go { width: 30px; }
   .go svg { width: 16px; height: 16px; }
