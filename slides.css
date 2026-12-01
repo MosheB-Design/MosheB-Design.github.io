@@ -321,3 +321,6 @@ html.lb-open { overflow: hidden; }
 .pm .bx-sc-row + .bx-sc-row { margin-top: 24px; }
 .bx-sc figure { display: flex; flex-direction: column-reverse; }
 .bx-sc figcaption { margin: 0 0 10px; }
+.bx-sc.floor .bx-sc-row { align-items: flex-end; }
+.bx-sc.floor figure { flex-direction: column; }
+.bx-sc.floor figcaption { margin: 10px 0 0; }
