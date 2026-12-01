@@ -324,3 +324,15 @@ html.lb-open { overflow: hidden; }
 .bx-sc.floor .bx-sc-row { align-items: flex-end; }
 .bx-sc.floor figure { flex-direction: column; }
 .bx-sc.floor figcaption { margin: 10px 0 0; }
+/* shoe-box page: text and pictures in separate areas, tidy captions */
+.bx-sc { background: #D1C7C1; padding: 36px 32px 32px; counter-reset: bxstep; }
+.bx-sc figcaption { text-align: center; font-size: 15px; font-weight: 600; color: #2E2825; line-height: 1.4; }
+.bx-sc.steps figure { counter-increment: bxstep; }
+.bx-sc.steps figcaption::before { content: "0" counter(bxstep); display: block; font-family: "Instrument Serif", Georgia, serif; font-size: 24px; font-weight: 400; color: var(--ochre-text, #5A421C); margin-bottom: 2px; }
+.fw .bxw-split { display: grid; grid-template-columns: 4fr 8fr; gap: 56px; align-items: start; }
+.fw .bxw-split .fw-txt { margin: 0; position: sticky; top: 110px; }
+.fw .bxw-split .bx-sc { width: 100%; margin: 0; padding: 48px 44px 40px; }
+.pm .bx-sc { margin: 4px -4px 26px; padding: 24px 16px 20px; }
+.pm .bx-sc figcaption { font-size: 14px; }
+.pm .bx-sc.steps figcaption::before { font-size: 18px; }
+.pm .bx-sc.steps .bx-sc-row:first-child figcaption { min-height: 4.2em; }
