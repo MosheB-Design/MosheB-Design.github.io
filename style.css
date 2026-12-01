@@ -87,7 +87,7 @@ a { color: inherit; }
 
 .contact-sec { padding: 72px 0; background: var(--gold); }
 .contact-sec .lede { font-size: 20px; margin: 0 0 32px; max-width: 620px; }
-.contact-list { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 18px 64px; margin: 0; }
+.contact-list { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; gap: 18px 56px; margin: 0; }
 .contact-list dt { font-size: 13px; letter-spacing: .08em; color: #5A421C; font-weight: 700; margin-bottom: 4px; }
 .contact-list dd { margin: 0; font-size: 22px; }
 .contact-sec p { font-size: 22px; margin: 6px 0; }
