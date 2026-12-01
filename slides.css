@@ -312,3 +312,10 @@ html.lb-open { overflow: hidden; }
 .bxw-pair { width: min(100%, 900px); margin-inline: auto; }
 .bxw-steps { width: 100%; }
 .fw .bxw-pair img, .fw .bxw-steps img { width: 100%; height: auto; }
+.bx-sc { margin: 8px 0 20px; }
+.bx-sc-row { display: flex; justify-content: center; align-items: flex-end; gap: 4%; }
+.bx-sc-row + .bx-sc-row { margin-top: 48px; }
+.bx-sc figure { margin: 0; }
+.bx-sc img { width: 100%; height: auto; display: block; }
+.fw .bx-sc { width: min(100%, 1100px); margin-inline: auto; }
+.pm .bx-sc-row + .bx-sc-row { margin-top: 24px; }
