@@ -307,3 +307,8 @@ html.lb-open { overflow: hidden; }
 .sw-nudge > figure { animation: sw-nudge 1.2s ease-in-out; }
 @keyframes sw-nudge { 0%, 100% { transform: none; } 35% { transform: translateX(36px); } 60% { transform: translateX(36px); } }
 @media (prefers-reduced-motion: reduce) { .sw-nudge > figure { animation: none; } }
+/* shoe-box stand (desktop web layout) */
+.bxw-hero img { max-height: 620px; width: auto; max-width: 100%; margin-inline: auto; display: block; }
+.bxw-pair { width: min(100%, 900px); margin-inline: auto; }
+.bxw-steps { width: 100%; }
+.fw .bxw-pair img, .fw .bxw-steps img { width: 100%; height: auto; }
