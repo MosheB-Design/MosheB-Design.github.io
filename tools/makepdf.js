@@ -9,7 +9,7 @@ const EN = process.argv[5] === 'en';
 const foldImg = 'data:image/jpeg;base64,' + fs.readFileSync(process.argv[4] || __dirname + '/fold-stages.jpg').toString('base64');
 
 const PRINT_CSS = `
-  .top, .skip, .pn, .lb, .sw, .site-foot, .pdf-dl, .vcf-dl, .copy-btn { display: none !important; }
+  .top, .skip, .pn, .lb, .sw, .site-foot, .pdf-dl, .vcf-dl, .copy-btn, .m3d-sec { display: none !important; }
   * { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto !important; }
 `;
