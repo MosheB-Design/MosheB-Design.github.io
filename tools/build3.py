@@ -72,7 +72,7 @@ MM = 0.001
 AXES = [((270.0, 79.5), 86.8, 194.8), ((297.3, 74.7), 86.8, 194.8), ((287.8, 100.8), 86.8, 194.8),
         ((411.1, 107.0), 86.8, 194.8), ((438.9, 107.0), 86.8, 194.8), ((425.0, 131.0), 86.8, 194.8),
         ((484.6, 401.1), 104.8, 176.8), ((489.8, 425.5), 104.8, 176.8),
-        ((335.0, 207.5), 128.8, 152.8), ((134.8, 339.4), 128.8, 152.8),
+        ((335.0, 207.5), 116.8, 164.8), ((134.8, 339.4), 116.8, 164.8),
         ((115.0, 115.0), 86.8, 194.8), ((595.0, 115.0), 86.8, 194.8)]
 def cyl(r, z0, z1, x, y, sections=40):
     m = trimesh.creation.cylinder(radius=r * MM, height=(z1 - z0) * MM, sections=sections)
@@ -94,14 +94,16 @@ for (x, y), z0, z1 in AXES:
         m, mask = bolt(x, y, zface, inward, L - 3, sleeve)
         k = len(bike); bike.append([m.vertices, m.faces, -1])
         SUBS[('bike', k)] = [(mask, '#3a3a3a')]
-        bolt_meta[k] = (zface * MM, -1 if inward > 0 else 1)
+        # tail and belly bolts sit between inner boards: they only step out a little, so they never pass into another board
+        bolt_meta[k] = (zface * MM, -1 if inward > 0 else 1, 0.045)
 def bike_pose(t, cents):
     e = timeline(t, [(1.6, 0), (1.4, 1), (1.6, 1), (1.4, 0)])
     out = []
     for k, c in enumerate(cents):
         if k in bolt_meta:        # bolts leave the outer boards and keep going a little further out
-            zf, side = bolt_meta[k]
-            off = np.array([0, 0, (zf - zc) * 1.8 * e + side * 0.045 * e])
+            zf, side, extra = bolt_meta[k]
+            own = (zf + (-1 if side > 0 else 1) * 0.006 - zc) * 1.8 * e    # move with the board it sits in
+            off = np.array([0, 0, own + side * extra * e])
         else:
             off = np.array([0, 0, (c[2] - zc) * 1.8 * e])
         out.append((c + off, I))
@@ -125,7 +127,7 @@ for k, p in enumerate(brush):
     if p[0][:, 1].max() > 0.29: moving.append(k)
 def brush_pose(t, cents):
     e = timeline(t, [(1.4, 0), (1.6, 1), (1.4, 1), (1.6, 0)])
-    return [(c + np.array([0, -0.146 * e, 0]) if k in moving else c, I) for k, c in enumerate(cents)]
+    return [(c + np.array([0, -0.166 * e, 0]) if k in moving else c, I) for k, c in enumerate(cents)]
 bristles = [k for k, p in enumerate(brush) if p[2] > 50000]
 export('brush', brush, brush_pose, '#a9b0b8', {f'brush{k}': '#1c1c1c' for k in bristles})
 print('brush moving parts', moving)
