@@ -185,3 +185,9 @@ T = {
 "תיק העבודות של משה בריח, מעצב תעשייתי: FLATFOLD ופרויקטים נוספים.": "The portfolio of Moshe Bariach, industrial designer: FLATFOLD and more projects.",
 "גלגלת משיכה": "Pull reel", "עב": "עב",
 }
+T.update({
+"האופניים מתפרקים לחלקים ומתחברים בחזרה.": "The bike coming apart into its parts and back together.",
+"המברשת מתקצרת ומתארכת.": "The brush retracting and extending.",
+"המארז נפתח, זיז האחיזה זז לאורך החריץ, והדיסק און קי יוצא החוצה.": "The case opens, the grip tab slides along the slot, and the USB drive comes out.",
+"גוררים לצדדים כדי לסובב": "Drag sideways to rotate",
+})

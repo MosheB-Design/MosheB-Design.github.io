@@ -1,0 +1,144 @@
+// Looping 3D animations (balance bike, shower brush, USB case): the model plays its movement on its own,
+// like a GIF, and slowly turns. Dragging sideways rotates it; vertical swipes keep scrolling the page.
+// three.js loads only when the animation scrolls into view; it pauses while off screen.
+const EN = document.documentElement.lang === 'en';
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const narrow = matchMedia('(max-width: 899px)');
+
+document.querySelectorAll('.m3d-sec').forEach(sec => {
+  // the page has a desktop layout (.desk) and a phone layout (.pm): show the block in the visible one
+  const deskAnchor = document.querySelector(sec.dataset.afterDesk || '.desk .sl');
+  const phoneAnchor = document.querySelector(sec.dataset.afterPhone || '.pm > .fig');
+  function place() {
+    const a = narrow.matches ? phoneAnchor : deskAnchor;
+    if (a && a.nextElementSibling !== sec) a.after(sec);
+  }
+  place();
+  narrow.addEventListener('change', place);
+
+  const stage = sec.querySelector('.m3d');
+  const status = sec.querySelector('.m3d-status');
+  const io = new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting)) {
+      io.disconnect();
+      start(stage, status).catch(err => {
+        status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.';
+        console.error(err);
+      });
+    }
+  }, { rootMargin: '200px' });
+  io.observe(sec);
+});
+
+async function start(stage, status) {
+  status.textContent = EN ? 'Loading model…' : 'טוען מודל…';
+  const THREE = await import('three');
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const [gltf, anim] = await Promise.all([
+    new GLTFLoader().loadAsync(stage.dataset.src),
+    fetch(stage.dataset.anim).then(r => r.json()),
+  ]);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  stage.appendChild(renderer.domElement);
+  renderer.domElement.style.touchAction = 'pan-y';
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7d74, 2.3));
+  const key = new THREE.DirectionalLight(0xffffff, 3);
+  key.position.set(-1.5, 2.5, 2);
+  scene.add(key);
+  const rim = new THREE.DirectionalLight(0xffffff, 1.4);
+  rim.position.set(2, 1, -2);
+  scene.add(rim);
+
+  const mats = {};
+  const matFor = c => mats[c] || (mats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: true }));
+  const byName = Object.fromEntries(anim.parts.map(a => [a.n, a]));
+  const parts = [];
+  gltf.scene.traverse(o => {
+    if (!o.isMesh || !byName[o.name]) return;
+    o.geometry.deleteAttribute('color');
+    o.geometry.computeVertexNormals();
+    o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color);
+    const a = byName[o.name];
+    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)) });
+  });
+  const model = new THREE.Group();
+  parts.forEach(p => model.add(p.mesh));
+  scene.add(model);
+
+  const N = parts[0].P.length;
+  function pose(t) {                       // t in [0, 1): loops back to the first frame
+    const x = ((t % 1) + 1) % 1 * N, k = Math.floor(x) % N, k2 = (k + 1) % N, f = x - Math.floor(x);
+    for (const p of parts) {
+      p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
+      p.mesh.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
+    }
+  }
+
+  // frame the whole movement: union of the bounding boxes over the loop
+  const box = new THREE.Box3();
+  for (let i = 0; i < N; i += 3) { pose(i / N); model.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(model)); }
+  const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), R = size.length() / 2;
+  const camera = new THREE.PerspectiveCamera(22, 1, R / 50, R * 20);
+  const dir = new THREE.Vector3(...(stage.dataset.view || '-1,0.6,1.4').split(',').map(Number)).normalize();
+  // distance at which the whole movement stays in frame from every angle of the slow turn
+  const SWAY = THREE.MathUtils.degToRad(32);   // the camera swings gently left and right instead of turning all the way round
+  const corners = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) corners.push(new THREE.Vector3(x, y, z).sub(c));
+  function fit() {
+    const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), th = tv * camera.aspect;
+    let d = 0;
+    for (let i = -4; i <= 4; i++) {
+      const v = dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * SWAY / 4);
+      const right = new THREE.Vector3(0, 1, 0).cross(v).normalize(), up = v.clone().cross(right).normalize();
+      for (const k of corners) d = Math.max(d, k.dot(v) + Math.abs(k.dot(right)) / th, k.dot(v) + Math.abs(k.dot(up)) / tv);
+    }
+    return d * 1.06;
+  }
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.enableZoom = false;
+  controls.target.copy(c);
+  let touched = false;
+  renderer.domElement.addEventListener('pointerdown', () => { touched = true; });
+
+  let dist = 1;
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    dist = fit();
+    if (!touched) camera.position.copy(c).addScaledVector(dir, dist);
+  }
+  new ResizeObserver(resize).observe(stage);
+  resize();
+  controls.update();
+
+  pose(0);
+  status.hidden = true;
+  let visible = true, t0 = performance.now(), paused = 0, pausedAt = 0;
+  new IntersectionObserver(es => {
+    const v = es[0].isIntersecting;
+    if (!v && visible) pausedAt = performance.now();
+    if (v && !visible) paused += performance.now() - pausedAt;
+    visible = v;
+  }).observe(stage);
+
+  renderer.setAnimationLoop(now => {
+    if (!visible) return;
+    const el = now - t0 - paused;
+    if (!reduce) {
+      pose(el / anim.dur);
+      if (!touched) camera.position.copy(c).addScaledVector(dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), SWAY * Math.sin(el / 16000 * Math.PI * 2)), dist);
+    }
+    controls.update();
+    renderer.render(scene, camera);
+  });
+}
