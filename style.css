@@ -306,3 +306,10 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   .ff3d-box { padding: 10px; }
   .ff3d-stage { height: 380px; }
 }
+
+/* portfolio PDF download */
+.btn.pdf-dl { display: inline-flex; align-items: center; gap: 10px; margin-top: 22px; }
+.btn.pdf-dl .pdf-size { font-size: 13px; font-weight: 400; opacity: .75; }
+.contact-sec .btn.pdf-dl { margin-top: 30px; margin-inline-start: 12px; background: transparent; color: #EDE6E1; box-shadow: inset 0 0 0 1.5px #EDE6E1; }
+@media (hover: hover) { .contact-sec .btn.pdf-dl:hover { background: #EDE6E1; color: var(--ink); } }
+@media (max-width: 600px) { .contact-sec .btn.pdf-dl { margin-inline-start: 0; } }
