@@ -91,7 +91,8 @@ bolt_meta = {}
 for (x, y), z0, z1 in AXES:
     L = z1 - z0
     for zface, inward, sleeve in ((z0, +1, True), (z1, -1, False)):
-        m, mask = bolt(x, y, zface, inward, L - 3, sleeve)
+        # the barrel nut's sleeve runs almost the whole way through; the screw is short, just enough to lock into it
+        m, mask = bolt(x, y, zface, inward, L - 3 if sleeve else 12, sleeve)
         k = len(bike); bike.append([m.vertices, m.faces, -1])
         SUBS[('bike', k)] = [(mask, '#3a3a3a')]
         # tail and belly bolts sit between inner boards: they only step out a little, so they never pass into another board
