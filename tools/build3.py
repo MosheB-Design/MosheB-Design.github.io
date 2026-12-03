@@ -23,7 +23,7 @@ def parts_of(fid, decimate=None):
             v, F = cluster(tri, decimate[1])
         else:
             m = trimesh.Trimesh(tri.reshape(-1, 3), np.arange((e - s) * 3).reshape(-1, 3), process=True); v, F = m.vertices, m.faces
-        out.append([v, F])
+        out.append([v, F, e - s])
     return out
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
@@ -32,19 +32,29 @@ def export(name, parts, poses, color, colors=None):
     """parts: list of (verts, faces) in their assembled position; poses(t)-> list of (pos, quat xyzw) per part, t in [0,1) loop."""
     sc = trimesh.Scene()
     # each part's local origin = its centroid, so rotations are about sensible points
-    cents = []
-    for k, (v, F) in enumerate(parts):
+    cents = []; meshes = []          # (mesh name, part index)
+    colors = dict(colors or {})
+    for k, p in enumerate(parts):
+        v, F = p[0], p[1]
         c = v.mean(0); cents.append(c)
-        m = trimesh.Trimesh(v - c, F, process=False)
-        sc.add_geometry(m, node_name=f'{name}{k}', geom_name=f'{name}{k}')
+        subs = SUBS.get((name, k), [])           # [(face mask, colour)]
+        rest = np.ones(len(F), bool)
+        for j, (mask, col) in enumerate(subs):
+            if mask.any():
+                sc.add_geometry(trimesh.Trimesh(v - c, F[mask], process=False), node_name=f'{name}{k}s{j}', geom_name=f'{name}{k}s{j}')
+                meshes.append((f'{name}{k}s{j}', k)); colors[f'{name}{k}s{j}'] = col
+            rest &= ~mask
+        sc.add_geometry(trimesh.Trimesh(v - c, F[rest], process=False), node_name=f'{name}{k}', geom_name=f'{name}{k}')
+        meshes.append((f'{name}{k}', k))
     N = 90
     frames = [poses(i / N, cents) for i in range(N)]
-    anim = [{'n': f'{name}{k}', 'p': [np.round(fr[k][0], 5).tolist() for fr in frames], 'q': [np.round(fr[k][1], 5).tolist() for fr in frames]} for k in range(len(parts))]
+    anim = [{'n': mn, 'p': [np.round(fr[k][0], 5).tolist() for fr in frames], 'q': [np.round(fr[k][1], 5).tolist() for fr in frames]} for mn, k in meshes]
     open(f'{OUT}/{name}.glb', 'wb').write(sc.export(file_type='glb'))
     json.dump({'loop': True, 'dur': DUR[name], 'color': color, 'colors': colors or {}, 'parts': anim}, open(f'{OUT}/{name}-anim.json', 'w'), separators=(',', ':'))
-    print(name, len(parts), 'parts', sum(len(F) for v, F in parts), 'tris')
+    print(name, len(parts), 'parts', len(meshes), 'meshes', sum(len(p[1]) for p in parts), 'tris')
 
 I = [0, 0, 0, 1]
+SUBS = {}
 # timeline helper: list of (duration, value) where value 0..1 is the "progress" of the movement; linear blend with smoothstep
 def timeline(t, segs):
     T = sum(d for d, _ in segs); x = t * T; prev = segs[-1][1]
@@ -56,7 +66,7 @@ DUR = {'bike': 7000, 'brush': 6000, 'usb': 9000}
 
 # ---------- balance bike: assembled -> exploded sideways (layers fan out, wheels out) -> assembled
 bike = parts_of('a60a6e87')
-allv = np.vstack([v for v, _ in bike]); zc = (allv[:, 2].min() + allv[:, 2].max()) / 2
+allv = np.vstack([p[0] for p in bike]); zc = (allv[:, 2].min() + allv[:, 2].max()) / 2
 def bike_pose(t, cents):
     e = timeline(t, [(1.6, 0), (1.4, 1), (1.6, 1), (1.4, 0)])
     out = []
@@ -64,25 +74,33 @@ def bike_pose(t, cents):
         dz = (c[2] - zc); off = np.array([0, 0, dz * 1.8 * e])
         out.append((c + off, I))
     return out
-wheels = [k for k, (v, F) in enumerate(bike) if len(F) == 4188]
-grips = [k for k, (v, F) in enumerate(bike) if len(F) in (1736, 1762)]
-export('bike', bike, bike_pose, '#c9a679', {**{f'bike{k}': '#3d3936' for k in wheels}, **{f'bike{k}': '#7a5a3c' for k in grips}})
+wheels = [k for k, p in enumerate(bike) if p[2] == 4188]
+grips = [k for k, p in enumerate(bike) if p[2] in (1736, 1762)]
+for k, p in enumerate(bike):
+    if k in wheels or k in grips: continue
+    v, F = p[0], p[1]; z = v[F][:, :, 2].mean(1); z0, z1 = v[:, 2].min(), v[:, 2].max()
+    d = np.minimum(z - z0, z1 - z)                       # depth below the nearest board face (m)
+    T = v[F]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = np.abs(n[:, 2]) / (np.linalg.norm(n, axis=1) + 1e-15)
+    # engraving = flat pocket floors 0.1-0.6 mm deep + their straight walls; the rounded board edges stay wood
+    eng = ((nz > 0.95) & (d > 0.0001) & (d < 0.0006)) | ((nz < 0.05) & (d < 0.0003))
+    SUBS[('bike', k)] = [(eng, '#4a2f1c'), ((nz > 0.95) & (d >= 0.0006) & (d < 0.0036), '#9a9a96')]
+export('bike', bike, bike_pose, '#d9bb8c', {**{f'bike{k}': '#55585b' for k in wheels}, **{f'bike{k}': '#c9a676' for k in grips}})
 
 # ---------- shower brush: extended -> retracted -> extended
 brush = parts_of('07a1f3bf', decimate=(50000, 0.0009))
 moving = []  # rod and head: everything whose top is above the outer handle (y > 0.29 m)
-for k, (v, F) in enumerate(brush):
-    if v[:, 1].max() > 0.29: moving.append(k)
+for k, p in enumerate(brush):
+    if p[0][:, 1].max() > 0.29: moving.append(k)
 def brush_pose(t, cents):
     e = timeline(t, [(1.4, 0), (1.6, 1), (1.4, 1), (1.6, 0)])
     return [(c + np.array([0, -0.19 * e, 0]) if k in moving else c, I) for k, c in enumerate(cents)]
-bristles = [k for k, (v, F) in enumerate(brush) if len(F) > 50000]
-export('brush', brush, brush_pose, '#8f9aa6', {f'brush{k}': '#2b2b2b' for k in bristles})
+bristles = [k for k, p in enumerate(brush) if p[2] > 50000]
+export('brush', brush, brush_pose, '#a9b0b8', {f'brush{k}': '#1c1c1c' for k in bristles})
 print('brush moving parts', moving)
 
 # ---------- USB case: open the two front quarters, slide the tab, gears turn, drive comes out, and back
 usb = parts_of('8d0d2f95')
-info = [(k, v.min(0), v.max(0), len(F)) for k, (v, F) in enumerate(usb)]
+info = [(k, p[0].min(0), p[0].max(0), len(p[1])) for k, p in enumerate(usb)]
 quarters = [k for k, a, b, n in info if n > 2500]
 front = [k for k in quarters if usb[k][0][:, 0].mean() > 0.025]
 pins_front = [k for k, a, b, n in info if n == 20 and a[0] > 0.026]
@@ -91,7 +109,7 @@ gears = [k for k, a, b, n in info if n == 1056]
 drive = [k for k, a, b, n in info if (b - a)[2] > 0.038 and n < 1200 and (b - a)[0] < 0.013]
 arc = [k for k, a, b, n in info if (b - a)[2] > 0.044 and (b - a)[1] > 0.026 and n < 2500]
 print('usb quarters', quarters, 'front', front, 'gears', gears, 'drive', drive, 'arc', arc)
-uv = np.vstack([v for v, _ in usb]); C = (uv.min(0) + uv.max(0)) / 2
+uv = np.vstack([p[0] for p in usb]); C = (uv.min(0) + uv.max(0)) / 2
 C[1] = (np.vstack([usb[k][0] for k in quarters])[:, 1].min() + np.vstack([usb[k][0] for k in quarters])[:, 1].max()) / 2
 D = 0.026                                     # how far the drive comes out (-z)
 ra = 0.0165; rg = 0.0062                      # arc and gear pitch radii
@@ -104,7 +122,7 @@ def usb_pose(t, cents):
     for k, c in enumerate(cents):
         p, q = c.copy(), I
         if k in front:
-            p = c + np.array([0.05 * op, 0.012 * op, 0])
+            p = c + np.array([0.7, 0.12, 0.7]) * 0.075 * op
         elif k in arc:
             R = Rot.from_rotvec([th, 0, 0]); p = C + R.apply(c - C); q = R.as_quat().tolist()
         elif k in gears:
