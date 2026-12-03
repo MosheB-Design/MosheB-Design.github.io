@@ -98,27 +98,39 @@ async function start(stage, status) {
     }
     return d * 1.06;
   }
-  // own drag handling: sideways drags turn the model; with touch-action pan-y the browser keeps vertical swipes
-  // for scrolling the page (OrbitControls sets touch-action: none, which blocked scrolling on phones)
+  // own drag handling, like the FLATFOLD chair: a swipe that starts up or down scrolls the page and leaves the model alone
+  // (touch-action pan-y). A drag that starts sideways grabs the model; from then on the same drag also tilts it up and down.
   const cv = renderer.domElement;
   cv.style.touchAction = 'pan-y';
   cv.style.cursor = 'grab';
-  let touched = false, yaw = 0, drag = null;
+  let touched = false, yaw = 0, pitch = 0, drag = null;
   cv.addEventListener('pointerdown', e => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    if (!touched) { yaw = SWAY * Math.sin((performance.now() - t0 - paused) / 16000 * Math.PI * 2); touched = true; }
-    drag = { id: e.pointerId, x: e.clientX };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, on: e.pointerType === 'mouse' };
     if (e.pointerType === 'mouse') { cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; }
   });
   cv.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== drag.id) return;
-    yaw -= (e.clientX - drag.x) / cv.clientWidth * Math.PI * 1.2;
-    drag.x = e.clientX;
+    if (!drag.on) {                  // touch: only a mostly sideways start counts as grabbing the model
+      const dx = Math.abs(e.clientX - drag.x0), dy = Math.abs(e.clientY - drag.y0);
+      if (dx < 6 || dx < dy) return;
+      drag.on = true; drag.x = e.clientX; drag.y = e.clientY;
+    }
+    if (!touched) { yaw = SWAY * Math.sin((performance.now() - t0 - paused) / 16000 * Math.PI * 2); touched = true; }
+    const k = Math.PI * 1.2 / cv.clientWidth;
+    yaw -= (e.clientX - drag.x) * k;
+    pitch = Math.max(-1.1, Math.min(0.9, pitch + (e.clientY - drag.y) * k));
+    drag.x = e.clientX; drag.y = e.clientY;
   });
   const end = e => { if (drag && e.pointerId === drag.id) { drag = null; cv.style.cursor = 'grab'; } };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, end));
-  const Y = new THREE.Vector3(0, 1, 0);
-  function place(a) { camera.position.copy(c).addScaledVector(dir.clone().applyAxisAngle(Y, a), dist); camera.lookAt(c); }
+  const Y = new THREE.Vector3(0, 1, 0), sph = new THREE.Spherical();
+  function place(a, p = 0) {
+    sph.setFromVector3(dir.clone().applyAxisAngle(Y, a));
+    sph.phi = Math.max(0.12, Math.min(Math.PI - 0.12, sph.phi - p));   // tilt: drag down to look from above
+    camera.position.copy(c).add(new THREE.Vector3().setFromSpherical(sph).multiplyScalar(dist));
+    camera.lookAt(c);
+  }
 
   let dist = 1;
   function resize() {
@@ -127,7 +139,7 @@ async function start(stage, status) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     dist = fit();
-    place(touched ? yaw : 0);
+    place(touched ? yaw : 0, touched ? pitch : 0);
   }
   new ResizeObserver(resize).observe(stage);
   let t0 = performance.now(), paused = 0, pausedAt = 0;
@@ -150,7 +162,7 @@ async function start(stage, status) {
       pose(el / anim.dur);
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
     }
-    if (touched) place(yaw);
+    if (touched) place(yaw, pitch);
     renderer.render(scene, camera);
   });
 }
