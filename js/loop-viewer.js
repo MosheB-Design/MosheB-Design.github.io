@@ -33,7 +33,6 @@ document.querySelectorAll('.m3d-sec').forEach(sec => {
 async function start(stage, status) {
   status.textContent = EN ? 'Loading model…' : 'טוען מודל…';
   const THREE = await import('three');
-  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
   const [gltf, anim] = await Promise.all([
     new GLTFLoader().loadAsync(stage.dataset.src),
@@ -44,7 +43,6 @@ async function start(stage, status) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   stage.appendChild(renderer.domElement);
-  renderer.domElement.style.touchAction = 'pan-y';
 
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7d74, 2.3));
@@ -100,13 +98,27 @@ async function start(stage, status) {
     }
     return d * 1.06;
   }
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.enablePan = false;
-  controls.enableZoom = false;
-  controls.target.copy(c);
-  let touched = false;
-  renderer.domElement.addEventListener('pointerdown', () => { touched = true; });
+  // own drag handling: sideways drags turn the model; with touch-action pan-y the browser keeps vertical swipes
+  // for scrolling the page (OrbitControls sets touch-action: none, which blocked scrolling on phones)
+  const cv = renderer.domElement;
+  cv.style.touchAction = 'pan-y';
+  cv.style.cursor = 'grab';
+  let touched = false, yaw = 0, drag = null;
+  cv.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!touched) { yaw = SWAY * Math.sin((performance.now() - t0 - paused) / 16000 * Math.PI * 2); touched = true; }
+    drag = { id: e.pointerId, x: e.clientX };
+    if (e.pointerType === 'mouse') { cv.setPointerCapture(e.pointerId); cv.style.cursor = 'grabbing'; }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    yaw -= (e.clientX - drag.x) / cv.clientWidth * Math.PI * 1.2;
+    drag.x = e.clientX;
+  });
+  const end = e => { if (drag && e.pointerId === drag.id) { drag = null; cv.style.cursor = 'grab'; } };
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, end));
+  const Y = new THREE.Vector3(0, 1, 0);
+  function place(a) { camera.position.copy(c).addScaledVector(dir.clone().applyAxisAngle(Y, a), dist); camera.lookAt(c); }
 
   let dist = 1;
   function resize() {
@@ -115,15 +127,15 @@ async function start(stage, status) {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     dist = fit();
-    if (!touched) camera.position.copy(c).addScaledVector(dir, dist);
+    place(touched ? yaw : 0);
   }
   new ResizeObserver(resize).observe(stage);
+  let t0 = performance.now(), paused = 0, pausedAt = 0;
   resize();
-  controls.update();
 
   pose(0);
   status.hidden = true;
-  let visible = true, t0 = performance.now(), paused = 0, pausedAt = 0;
+  let visible = true;
   new IntersectionObserver(es => {
     const v = es[0].isIntersecting;
     if (!v && visible) pausedAt = performance.now();
@@ -136,9 +148,9 @@ async function start(stage, status) {
     const el = now - t0 - paused;
     if (!reduce) {
       pose(el / anim.dur);
-      if (!touched) camera.position.copy(c).addScaledVector(dir.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), SWAY * Math.sin(el / 16000 * Math.PI * 2)), dist);
+      if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
     }
-    controls.update();
+    if (touched) place(yaw);
     renderer.render(scene, camera);
   });
 }

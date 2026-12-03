@@ -71,7 +71,7 @@ allv = np.vstack([p[0] for p in bike]); zc = (allv[:, 2].min() + allv[:, 2].max(
 MM = 0.001
 AXES = [((270.0, 79.5), 86.8, 194.8), ((297.3, 74.7), 86.8, 194.8), ((287.8, 100.8), 86.8, 194.8),
         ((411.1, 107.0), 86.8, 194.8), ((438.9, 107.0), 86.8, 194.8), ((425.0, 131.0), 86.8, 194.8),
-        ((484.6, 401.1), 104.8, 176.8), ((489.8, 425.5), 104.8, 176.8),
+        ((484.6, 401.1), 90.0, 191.6), ((489.8, 425.5), 90.0, 191.6),
         ((335.0, 207.5), 116.8, 164.8), ((134.8, 339.4), 116.8, 164.8),
         ((115.0, 115.0), 86.8, 194.8), ((595.0, 115.0), 86.8, 194.8)]
 def cyl(r, z0, z1, x, y, sections=40):
@@ -95,14 +95,19 @@ for (x, y), z0, z1 in AXES:
         k = len(bike); bike.append([m.vertices, m.faces, -1])
         SUBS[('bike', k)] = [(mask, '#3a3a3a')]
         # tail and belly bolts sit between inner boards: they only step out a little, so they never pass into another board
-        bolt_meta[k] = (zface * MM, -1 if inward > 0 else 1, 0.045)
+        # the part the head sits on: a board (12 mm, its centre 6 mm in) or, for the handle bolts, the grip plate
+        carrier = zface + 6 * (1 if inward > 0 else -1)
+        for g in bike[:k]:
+            if g[2] in (1736, 1762) and g[0][:, 2].min() <= zface * MM + 1e-4 and zface * MM - 1e-4 <= g[0][:, 2].max():
+                carrier = g[0][:, 2].mean() / MM
+        bolt_meta[k] = (carrier * MM, -1 if inward > 0 else 1, 0.045)
 def bike_pose(t, cents):
     e = timeline(t, [(1.6, 0), (1.4, 1), (1.6, 1), (1.4, 0)])
     out = []
     for k, c in enumerate(cents):
         if k in bolt_meta:        # bolts leave the outer boards and keep going a little further out
             zf, side, extra = bolt_meta[k]
-            own = (zf + (-1 if side > 0 else 1) * 0.006 - zc) * 1.8 * e    # move with the board it sits in
+            own = (zf - zc) * 1.8 * e    # move with the board it sits in
             off = np.array([0, 0, own + side * extra * e])
         else:
             off = np.array([0, 0, (c[2] - zc) * 1.8 * e])
@@ -117,6 +122,8 @@ for k, p in enumerate(bike):
     T = v[F]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = np.abs(n[:, 2]) / (np.linalg.norm(n, axis=1) + 1e-15)
     # engraving = flat pocket floors 0.1-0.6 mm deep + their straight walls; the rounded board edges stay wood
     eng = ((nz > 0.95) & (d > 0.0001) & (d < 0.0006)) | ((nz < 0.05) & (d < 0.0003))
+    if p[2] == 5202:   # head boards: the eye is a dark patch, a light wood ring 0.4 mm deep, and a dark pupil
+        eng = ((nz > 0.95) & (d > 0.0001) & (d < 0.0003)) | ((nz < 0.05) & (d < 0.0002))
     SUBS[('bike', k)] = [(eng, '#4a2f1c'), ((nz > 0.95) & (d >= 0.0006) & (d < 0.0036), '#9a9a96')]
 export('bike', bike, bike_pose, '#d9bb8c', {**{f'bike{k}': '#55585b' for k in wheels}, **{f'bike{k}': '#c9a676' for k in grips}, **{f'bike{k}': '#b8babc' for k in bolt_meta}})
 
@@ -145,7 +152,7 @@ arc = [k for k, a, b, n in info if (b - a)[2] > 0.044 and (b - a)[1] > 0.026 and
 print('usb quarters', quarters, 'front', front, 'gears', gears, 'drive', drive, 'arc', arc)
 uv = np.vstack([p[0] for p in usb]); C = (uv.min(0) + uv.max(0)) / 2
 C[1] = (np.vstack([usb[k][0] for k in quarters])[:, 1].min() + np.vstack([usb[k][0] for k in quarters])[:, 1].max()) / 2
-D = 0.026                                     # how far the drive comes out (-z)
+D = 0.0135                                    # how far the drive comes out (-z)
 ra = 0.0165; rg = 0.0062                      # arc and gear pitch radii
 def usb_pose(t, cents):
     # 0 closed | open front quarters | slide tab: drive out | hold | drive in | close
