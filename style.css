@@ -286,7 +286,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 
 /* FLATFOLD 3D viewer */
 .ff3d-box { background: var(--panel); padding: 16px; margin-top: 24px; }
-.ff3d-stage { position: relative; height: clamp(320px, 52vw, 560px); cursor: grab; touch-action: none; }
+.ff3d-stage { position: relative; height: clamp(320px, 52vw, 560px); cursor: grab; touch-action: pan-y; }
 .ff3d-stage:active { cursor: grabbing; }
 .ff3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ff3d-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 15px; color: var(--ochre-text); }

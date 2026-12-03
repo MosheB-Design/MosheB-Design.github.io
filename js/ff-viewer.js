@@ -98,6 +98,8 @@ async function start() {
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
+  // On touch screens let vertical swipes scroll the page; horizontal drags rotate, two fingers zoom.
+  renderer.domElement.style.touchAction = 'pan-y';
   controls.target.set(c.x, 0.62, c.z);
   camera.position.set(c.x - 1.7, 1.25, c.z + 2.2);
   controls.minDistance = 1.2;
