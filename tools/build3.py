@@ -67,24 +67,56 @@ DUR = {'bike': 7000, 'brush': 6000, 'usb': 9000}
 # ---------- balance bike: assembled -> exploded sideways (layers fan out, wheels out) -> assembled
 bike = parts_of('a60a6e87')
 allv = np.vstack([p[0] for p in bike]); zc = (allv[:, 2].min() + allv[:, 2].max()) / 2
+# connector bolts: a barrel nut (flat head + threaded sleeve) from one side, a flat-head socket screw from the other
+MM = 0.001
+AXES = [((270.0, 79.5), 86.8, 194.8), ((297.3, 74.7), 86.8, 194.8), ((287.8, 100.8), 86.8, 194.8),
+        ((411.1, 107.0), 86.8, 194.8), ((438.9, 107.0), 86.8, 194.8), ((425.0, 131.0), 86.8, 194.8),
+        ((484.6, 401.1), 104.8, 176.8), ((489.8, 425.5), 104.8, 176.8),
+        ((335.0, 207.5), 128.8, 152.8), ((134.8, 339.4), 128.8, 152.8),
+        ((115.0, 115.0), 86.8, 194.8), ((595.0, 115.0), 86.8, 194.8)]
+def cyl(r, z0, z1, x, y, sections=40):
+    m = trimesh.creation.cylinder(radius=r * MM, height=(z1 - z0) * MM, sections=sections)
+    m.apply_translation([x * MM, y * MM, (z0 + z1) / 2 * MM]); return m
+def bolt(x, y, zface, inward, length, sleeve):
+    """Flat round head on the outer face (1.4 mm proud), hex socket in it, shank going inward."""
+    sgn = 1 if inward > 0 else -1
+    head = cyl(7.0, zface - sgn * 1.4, zface, x, y) if sgn > 0 else cyl(7.0, zface, zface + 1.4, x, y)
+    shank = cyl(3.9 if sleeve else 2.5, *sorted((zface, zface + sgn * length)), x, y)
+    sock = cyl(2.2, *sorted((zface - sgn * 1.45, zface - sgn * 0.6)), x, y, sections=6)
+    body = trimesh.util.concatenate([head, shank]); n0 = len(body.faces)
+    allm = trimesh.util.concatenate([body, sock])
+    mask = np.zeros(len(allm.faces), bool); mask[n0:] = True
+    return allm, mask
+bolt_meta = {}
+for (x, y), z0, z1 in AXES:
+    L = z1 - z0
+    for zface, inward, sleeve in ((z0, +1, True), (z1, -1, False)):
+        m, mask = bolt(x, y, zface, inward, L - 3, sleeve)
+        k = len(bike); bike.append([m.vertices, m.faces, -1])
+        SUBS[('bike', k)] = [(mask, '#3a3a3a')]
+        bolt_meta[k] = (zface * MM, -1 if inward > 0 else 1)
 def bike_pose(t, cents):
     e = timeline(t, [(1.6, 0), (1.4, 1), (1.6, 1), (1.4, 0)])
     out = []
-    for c in cents:
-        dz = (c[2] - zc); off = np.array([0, 0, dz * 1.8 * e])
+    for k, c in enumerate(cents):
+        if k in bolt_meta:        # bolts leave the outer boards and keep going a little further out
+            zf, side = bolt_meta[k]
+            off = np.array([0, 0, (zf - zc) * 1.8 * e + side * 0.045 * e])
+        else:
+            off = np.array([0, 0, (c[2] - zc) * 1.8 * e])
         out.append((c + off, I))
     return out
 wheels = [k for k, p in enumerate(bike) if p[2] == 4188]
 grips = [k for k, p in enumerate(bike) if p[2] in (1736, 1762)]
 for k, p in enumerate(bike):
-    if k in wheels or k in grips: continue
+    if k in wheels or k in grips or p[2] == -1: continue
     v, F = p[0], p[1]; z = v[F][:, :, 2].mean(1); z0, z1 = v[:, 2].min(), v[:, 2].max()
     d = np.minimum(z - z0, z1 - z)                       # depth below the nearest board face (m)
     T = v[F]; n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]); nz = np.abs(n[:, 2]) / (np.linalg.norm(n, axis=1) + 1e-15)
     # engraving = flat pocket floors 0.1-0.6 mm deep + their straight walls; the rounded board edges stay wood
     eng = ((nz > 0.95) & (d > 0.0001) & (d < 0.0006)) | ((nz < 0.05) & (d < 0.0003))
     SUBS[('bike', k)] = [(eng, '#4a2f1c'), ((nz > 0.95) & (d >= 0.0006) & (d < 0.0036), '#9a9a96')]
-export('bike', bike, bike_pose, '#d9bb8c', {**{f'bike{k}': '#55585b' for k in wheels}, **{f'bike{k}': '#c9a676' for k in grips}})
+export('bike', bike, bike_pose, '#d9bb8c', {**{f'bike{k}': '#55585b' for k in wheels}, **{f'bike{k}': '#c9a676' for k in grips}, **{f'bike{k}': '#b8babc' for k in bolt_meta}})
 
 # ---------- shower brush: extended -> retracted -> extended
 brush = parts_of('07a1f3bf', decimate=(50000, 0.0009))
@@ -93,7 +125,7 @@ for k, p in enumerate(brush):
     if p[0][:, 1].max() > 0.29: moving.append(k)
 def brush_pose(t, cents):
     e = timeline(t, [(1.4, 0), (1.6, 1), (1.4, 1), (1.6, 0)])
-    return [(c + np.array([0, -0.19 * e, 0]) if k in moving else c, I) for k, c in enumerate(cents)]
+    return [(c + np.array([0, -0.146 * e, 0]) if k in moving else c, I) for k, c in enumerate(cents)]
 bristles = [k for k, p in enumerate(brush) if p[2] > 50000]
 export('brush', brush, brush_pose, '#a9b0b8', {f'brush{k}': '#1c1c1c' for k in bristles})
 print('brush moving parts', moving)
