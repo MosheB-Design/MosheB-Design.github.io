@@ -6,6 +6,7 @@ const status = box.querySelector('.ff3d-status');
 const slider = box.querySelector('.ff3d-range');
 const btnFlat = box.querySelector('[data-state="flat"]');
 const btnOpen = box.querySelector('[data-state="open"]');
+const EN = document.documentElement.lang === 'en';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The page has a desktop layout (.fw) and a separate phone layout (.pm); show the viewer in whichever is visible.
@@ -20,7 +21,7 @@ place();
 narrow.addEventListener('change', place);
 
 async function start() {
-  status.textContent = 'טוען מודל…';
+  status.textContent = EN ? 'Loading model…' : 'טוען מודל…';
   const THREE = await import('three');
   const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -160,7 +161,7 @@ async function start() {
 const io = new IntersectionObserver(es => {
   if (es.some(e => e.isIntersecting)) {
     io.disconnect();
-    start().catch(err => { status.textContent = 'לא ניתן להציג את המודל בדפדפן הזה.'; console.error(err); });
+    start().catch(err => { status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.'; console.error(err); });
   }
 }, { rootMargin: '100px' });
 io.observe(box);

@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:3.0
+N;CHARSET=UTF-8:בריח;משה;;;
+FN;CHARSET=UTF-8:משה בריח
+TITLE;CHARSET=UTF-8:מעצב תעשייתי
+TEL;TYPE=CELL:+972549950523
+EMAIL;TYPE=INTERNET:moshe.b.design@gmail.com
+URL:https://mosheb-design.github.io
+X-SOCIALPROFILE;TYPE=linkedin:https://www.linkedin.com/in/moshe-bariach
+ADR;TYPE=HOME;CHARSET=UTF-8:;;;באר שבע;;;ישראל
+END:VCARD

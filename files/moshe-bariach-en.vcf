@@ -1,0 +1,11 @@
+BEGIN:VCARD
+VERSION:3.0
+N:Bariach;Moshe;;;
+FN:Moshe Bariach
+TITLE:Industrial Designer
+TEL;TYPE=CELL:+972549950523
+EMAIL;TYPE=INTERNET:moshe.b.design@gmail.com
+URL:https://mosheb-design.github.io/en/
+X-SOCIALPROFILE;TYPE=linkedin:https://www.linkedin.com/in/moshe-bariach
+ADR;TYPE=HOME:;;;Be'er Sheva;;;Israel
+END:VCARD

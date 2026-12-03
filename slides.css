@@ -336,3 +336,14 @@ html.lb-open { overflow: hidden; }
 .pm .bx-sc figcaption { font-size: 14px; }
 .pm .bx-sc.steps figcaption::before { font-size: 18px; }
 .pm .bx-sc.steps .bx-sc-row:first-child figcaption { min-height: 4.2em; }
+
+/* English site (dir="ltr") */
+[dir="ltr"] .stage .hname, [dir="ltr"] .stage .htitle, [dir="ltr"] .stage .abody, [dir="ltr"] .stage .cv1, [dir="ltr"] .stage .cv2,
+[dir="ltr"] .stage .h, [dir="ltr"] .stage .h2, [dir="ltr"] .stage .body, [dir="ltr"] .stage .lab, [dir="ltr"] .stage .lead,
+[dir="ltr"] .stage .val, [dir="ltr"] .stage .sub, [dir="ltr"] .stage .small, [dir="ltr"] .stage .cap, [dir="ltr"] .stage .callout,
+[dir="ltr"] .stage .num, [dir="ltr"] .stage .ttl, [dir="ltr"] .stage .crs, [dir="ltr"] .stage .ititle, [dir="ltr"] .stage .icourse,
+[dir="ltr"] .stage .inum, [dir="ltr"] .ph h1.latin, [dir="ltr"] .flow p { text-align: left; }
+[dir="ltr"] .stage .cap[style*="text-align:center"] { text-align: center; }
+[dir="ltr"] .stage .callout { border-right: 0; padding-right: 0; border-left: 6px solid #7E5F2C; padding-left: 20px; }
+[dir="ltr"] .flow .callout { border-right: 0; padding-right: 0; border-left: 4px solid #7E5F2C; padding-left: 12px; }
+[dir="ltr"] .lb-x { left: auto; right: 12px; }
