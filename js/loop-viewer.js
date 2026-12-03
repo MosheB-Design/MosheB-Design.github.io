@@ -122,6 +122,8 @@ async function start(stage, status) {
     pitch = Math.max(-1.1, Math.min(0.9, pitch + (e.clientY - drag.y) * k));
     drag.x = e.clientX; drag.y = e.clientY;
   });
+  // once the model is grabbed, the same finger must not scroll the page (Safari needs this on top of touch-action)
+  cv.addEventListener('touchmove', e => { if (drag && drag.on) e.preventDefault(); }, { passive: false });
   const end = e => { if (drag && e.pointerId === drag.id) { drag = null; cv.style.cursor = 'grab'; } };
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => cv.addEventListener(n, end));
   const Y = new THREE.Vector3(0, 1, 0), sph = new THREE.Spherical();
