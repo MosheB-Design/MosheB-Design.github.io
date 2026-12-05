@@ -28,8 +28,7 @@ V = load(STL); P = split_closed(V)
 parts = []
 for s, e in P:
     tri = V[s:e] * MM
-    if e - s > 20000: v, F = cluster(tri, 0.0005)
-    else:
+    if True:   # full resolution: vertex-cluster decimation leaves blotches once the surface is smooth-shaded
         m = trimesh.Trimesh(tri.reshape(-1, 3), np.arange((e - s) * 3).reshape(-1, 3), process=True); v, F = m.vertices, m.faces
     parts.append((v, F))
 
@@ -55,6 +54,6 @@ for i in range(N):
         anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
-           'look': {'crease': 35, 'roughness': 0.5, 'clearcoat': 0.3, 'clearcoatRoughness': 0.35, 'env': 0.9}, 'parts': anim},
+           'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')

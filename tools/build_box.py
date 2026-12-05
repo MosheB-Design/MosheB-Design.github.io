@@ -56,15 +56,18 @@ FRONT_H = np.array([0, 0, LT])               # front-panel hinge in the lid fram
 
 # side ears of the lid: trapezoid flaps hinged on the long edges of the top panel; closed they fold down inside the
 # side walls, which seals the sides of the box. Own frame: hinge = z axis at the lid's inner face, ear along -y.
-EAR, EAR_IN, EAR_TAPER = 55 * MM, 12 * MM, 30 * MM
-def ear_mesh(x0):
+def ear_mesh(x0, length, depth, inset, taper):
+    """trapezoid ear, T thick, hinged on the z axis at y = 0, hanging along -y; x0 = side of the hinge it sits on"""
     pts = []
     for x in (x0, x0 + T):
-        pts += [[x, 0, EAR_IN], [x, 0, LT - EAR_IN - T], [x, -EAR, LT - EAR_IN - T - EAR_TAPER], [x, -EAR, EAR_IN + EAR_TAPER]]
+        pts += [[x, 0, inset], [x, 0, length - inset], [x, -depth, length - inset - taper], [x, -depth, inset + taper]]
     return trimesh.Trimesh(np.array(pts)).convex_hull
-EAR_L, EAR_R = ear_mesh(0.0), ear_mesh(-T)              # left ear sits inside the left wall (+x side of its hinge)
+# top panel ears ~20 mm, front panel ears ~12 mm (as on the real box)
+EAR_L, EAR_R = ear_mesh(0.0, LT - T, 20 * MM, 8 * MM, 14 * MM), ear_mesh(-T, LT - T, 20 * MM, 8 * MM, 14 * MM)
+FEAR_L, FEAR_R = ear_mesh(0.0, FP, 12 * MM, 5 * MM, 8 * MM), ear_mesh(-T, FP, 12 * MM, 5 * MM, 8 * MM)
 EAR_HL = np.array([T, -T, 0])                         # hinge lines in the lid frame (inner face, just inside the walls)
 EAR_HR = np.array([W - T, -T, 0])
+FEAR_HL, FEAR_HR = np.array([T, -T, 0]), np.array([W - T, -T, 0])     # same, in the front-panel frame
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def timeline(t, segs):
@@ -90,10 +93,12 @@ def frames(t):
     # the open lid, and pointing away from the box on the leg, which turns the hanging lid into a stiff channel
     Rel = Rl; pel = Rl.apply(EAR_HL) + pl
     Rer = Rl; per = Rl.apply(EAR_HR) + pl
-    return [(Rb, pb), (Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per)]
+    Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
+    Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
+    return [(Rb, pb), (Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr)]
 
 def export(name):
-    meshes = [body, slot, lid, front, EAR_L, EAR_R]
+    meshes = [body, slot, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R]
     cents = [m.vertices.mean(0) for m in meshes]
     sc = trimesh.Scene()
     for k, m in enumerate(meshes):
