@@ -6,7 +6,7 @@ Added parts: the pulling reel inside the big unit (drum, wound cord, axle), the 
 spring in each clip. The big unit's shell is see-through, so the reel shows.
 Shown in use, on the lower edge of a jacket (clips up, levers to the front): the big unit's clip is pressed and clipped
 onto the hem of one side, the small unit onto the other side; the reel winds the cord in and brings the two sides of the
-zipper together, ready to be closed with one hand. Then they are pulled apart and unclipped, and the loop starts over.
+zipper close to each other (it does not join them: the person puts the pin into the slider and closes it with one hand). Then they are pulled apart and unclipped, and the loop starts over.
 usage: python3 build_zip.py <stl> <outdir>
 """
 import sys, json, numpy as np, trimesh
@@ -96,6 +96,7 @@ def rx(a): return Rot.from_rotvec([a, 0, 0])
 I = Rot.identity()
 OPEN = np.radians(20)
 
+GAP = 8 * MM                      # the device only brings the sides close: the person joins and closes the zipper
 DROP = 38 * MM                    # how far below the hem a unit starts, before it is clipped on
 # channels: big unit drop, big clip open, small unit drop, small clip open, small unit pulled out
 SEQ = [(0.5, 1, 0, 1, 0, 1),        # start: garment open, both units off it
@@ -106,7 +107,7 @@ SEQ = [(0.5, 1, 0, 1, 0, 1),        # start: garment open, both units off it
        (0.8, 0, 0, 0, 1, 1),        # onto the other side's hem
        (0.4, 0, 0, 0, 0, 1),        # grips
        (0.5, 0, 0, 0, 0, 1),
-       (2.2, 0, 0, 0, 0, 0),        # the reel winds the cord in: the two sides meet, ready to zip
+       (2.2, 0, 0, 0, 0, 0),        # the reel winds the cord in: the two sides come close, for the person to join the zipper
        (1.6, 0, 0, 0, 0, 0),
        (1.2, 0, 0, 0, 0, 1),        # pulled apart again
        (0.4, 0, 1, 0, 1, 1),        # both clips pressed
@@ -134,7 +135,7 @@ def frames(t):
         elif g in ('small_lever', 'small_spring'):
             R = rx(OPEN * so * 1); p = piv - R.apply(piv) + small
         elif g == 'cloth_l': R, p = I, np.zeros(3)
-        elif g == 'cloth_r': R, p = I, np.array([PULL * pl, 0, 0])
+        elif g == 'cloth_r': R, p = I, np.array([PULL * pl + GAP, 0, 0])
         elif g == 'cord':
             d = v / L; ax = np.cross([1, 0, 0], d); s_ = np.linalg.norm(ax)
             R = Rot.from_rotvec(ax / s_ * np.arcsin(min(1, s_))) if s_ > 1e-9 else I

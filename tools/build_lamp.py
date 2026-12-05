@@ -37,13 +37,13 @@ v, F = parts[0]; up = v[F].mean(1)[:, 1] > 76.5 * MM
 def sub(F):
     u, inv = np.unique(F, return_inverse=True); return v[u], inv.reshape(-1, 3)
 parts[0] = sub(F[~up]); parts.append(sub(F[up]))
-# the light: the spikes are tubes (bore 8 mm) with slits; a lit rod inside each one shows only through the slits
+# the light: the spikes are tubes with slits; a lit rod filling each one (inside the wall too) shows only in the slits, flush with the surface
 spikes = trimesh.Trimesh(*parts[3], process=False).split(only_watertight=False)
 rods = []
 for sp in spikes:
     v = sp.vertices; c = v.mean(0)
     if v[:, 1].max() - v[:, 1].min() < 20 * MM: continue
-    r = trimesh.creation.cylinder(radius=3.7 * MM, height=36 * MM, sections=24)
+    r = trimesh.creation.cylinder(radius=5.9 * MM, height=36 * MM, sections=24)
     r.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0])); r.apply_translation([c[0], 95 * MM, c[2]])
     rods.append(r)
 light = trimesh.util.concatenate(rods); parts.append((light.vertices, light.faces))
@@ -74,6 +74,6 @@ for i in range(N):
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
-           'glow': {'n': ['lamp4'], 'color': '#ffbf5e', 'emissive': 3.0, 'power': 0.05, 'light': np.round([cents[3][0], 0.088, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
+           'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.3, 'dist': 0.08, 'light': np.round([cents[3][0], 0.088, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')

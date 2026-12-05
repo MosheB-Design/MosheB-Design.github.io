@@ -106,7 +106,7 @@ async function start(stage, status) {
     glowMat.emissiveIntensity = 0;
     parts.forEach(p => { if (glow.n.includes(p.mesh.name)) p.mesh.material = glowMat; });
     if (glow.light) {
-      glowLight = new THREE.PointLight(glow.color, 0, 0, 2);
+      glowLight = new THREE.PointLight(glow.color, 0, glow.dist ?? 0, 2);   // dist: how far the light reaches
       glowLight.position.set(...glow.light);
       model.add(glowLight);
     }
