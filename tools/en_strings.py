@@ -190,4 +190,5 @@ T.update({
 "המברשת מתקצרת ומתארכת.": "The brush retracting and extending.",
 "המארז נפתח, זיז האחיזה זז לאורך החריץ, והדיסק און קי יוצא החוצה.": "The case opens, the grip tab slides along the slot, and the USB drive comes out.",
 "גוררים לצדדים כדי לסובב": "Drag sideways to rotate",
+"המכסה נפתח, מתקפל אחורה לרגל תמיכה, והקופסה נוטה ונהיית מדף נטוי.": "The lid opens and folds back into a support leg, and the box tilts into an inclined shelf.",
 })
