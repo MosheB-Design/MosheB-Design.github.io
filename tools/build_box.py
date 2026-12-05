@@ -42,7 +42,7 @@ PHI = np.arctan2(-E[1], D)                    # forward tip that puts the fold l
 
 # real slots cut through the board (not painted on): one in the bottom for the stand, one at the base of the front lip
 SX0, SX1 = W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM
-SZ0, SZ1 = SLOT_Z - 2 * MM, SLOT_Z + 2 * MM
+SZ0, SZ1 = SLOT_Z - 6.3 * MM, SLOT_Z + 5.7 * MM   # wide enough for the folded tab to swing in through it
 LY0, LY1 = T, 2 * T + 1 * MM                 # the closed tab enters the lip just above the bottom
 body = trimesh.util.concatenate([
     slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, SZ1, D),                   # bottom, around the stand slot
@@ -81,6 +81,7 @@ def timeline(t, segs):
         x -= d; prev = v
     return segs[-1][1]
 
+TAB_FOLD = np.radians(-95)
 OPEN = np.radians(-115)                       # opened as packaging (top and front up together)
 def frames(t):
     # 0 closed | 1 open as a box | hold | 2 lid down the back | 3 front panel folds in, tab in the slot | 4 box tips
@@ -97,7 +98,9 @@ def frames(t):
     # the open lid, and pointing away from the box on the leg, which turns the hanging lid into a stiff channel
     Rel = Rl; pel = Rl.apply(EAR_HL) + pl
     Rer = Rl; per = Rl.apply(EAR_HR) + pl
-    Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1))); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
+    # tab: folded in, into the front slot (closed) | straight (open) | folded 95 deg while the lid goes down the back, so
+    # that it points the way the panel's end moves and swings in through the bottom slot instead of through the board
+    Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1)) + TAB_FOLD * np.clip(k - 1, 0, 1)); pt = Rf.apply([0, 0, FP]) + pf
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
     return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt)]

@@ -4,8 +4,9 @@ STL parts (as exported, upside down): big unit = 0 bottom shell, 10 top shell wi
 small unit = 6 bottom shell, 11 top shell with the fixed jaw, 7-8 screws, 9 clip lever. Turned over here, clips on top.
 Added parts: the pulling reel inside the big unit (drum, wound cord, axle), the cord to the small unit and the metal
 spring in each clip. The big unit's shell is see-through, so the reel shows.
-Movement: each clip is pressed open and snaps shut on the garment; then the reel winds the cord in and pulls the small
-unit (with its side of the garment) to the big one; the small unit is pulled out again and the loop starts over.
+Shown in use, on the lower edge of a jacket (clips up, levers to the front): the big unit's clip is pressed and clipped
+onto the hem of one side, the small unit onto the other side; the reel winds the cord in and brings the two sides of the
+zipper together, ready to be closed with one hand. Then they are pulled apart and unclipped, and the loop starts over.
 usage: python3 build_zip.py <stl> <outdir>
 """
 import sys, json, numpy as np, trimesh
@@ -15,7 +16,6 @@ from stlsplit import load, split_closed
 
 STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'
 MM = 0.001
-DUR = 9000
 PULL = 60 * MM                     # how far the small unit starts out from where the reel brings it
 
 V = load(STL); P = split_closed(V)
@@ -43,7 +43,7 @@ marks = trimesh.util.concatenate([slab(RX + a, RX + a + 7 * MM, CY + 3.6 * MM, C
 axle = cyl(1.5 * MM, 12 * MM, 'y', [RX, CY, CZ])
 X0 = RX + R_REEL                                   # where the cord leaves the drum
 X_HOLE = 70.9 * MM                                 # bottom of the cord hole in the small unit (at rest)
-cord = cyl(0.45 * MM, 1.0, 'x', [0.5, CY, CZ], sections=12)        # 1 m long from x 0; scaled along x every frame
+cord = cyl(0.45 * MM, 1.0, 'x', [0.5, 0, 0], sections=12)          # 1 m long from its start; scaled every frame
 
 # --- clips: lever pivots on the x axis at y 22.7, z 23.3 (where its V meets the jaw's), tip at small z
 PIV_Y, PIV_Z = 22.7 * MM, 23.3 * MM
@@ -71,6 +71,20 @@ add('s_lo', part(6), 'small'); add('s_hi', part(11), 'small')
 for k in (7, 8): add(f's_screw{k}', part(k), 'small')
 add('s_lever', part(9), 'small_lever'); add('s_spring', spring(SMALL_X), 'small_spring')
 add('cord', cord, 'cord')
+# the garment: the lower edge of a jacket, both sides; the hem goes into the clips (between jaw and lever, y 23.5)
+HEM_Z, TOP_Z, FY = 12 * MM, -62 * MM, 23.5 * MM
+def cloth(x0, x1):
+    return trimesh.util.concatenate([slab(x0, x1, FY - 0.6 * MM, FY + 0.6 * MM, TOP_Z, HEM_Z - 14 * MM),
+                                     slab(x0, x1, FY - 1.1 * MM, FY + 1.1 * MM, HEM_Z - 14 * MM, HEM_Z)])      # hem band
+def teeth(x0, z0):
+    return trimesh.util.concatenate([slab(x0, x0 + 2.6 * MM, FY - 0.9 * MM, FY + 0.9 * MM, z, z + 1.3 * MM)
+                                     for z in np.arange(TOP_Z + z0, HEM_Z - 2 * MM, 2.6 * MM)])
+add('cloth_l', cloth(-38 * MM, 45.5 * MM), 'cloth_l'); add('tape_l', slab(45.5 * MM, 48 * MM, FY - 0.5 * MM, FY + 0.5 * MM, TOP_Z, HEM_Z - 1 * MM), 'cloth_l')
+add('teeth_l', teeth(47.4 * MM, 0), 'cloth_l')
+add('slider', trimesh.util.concatenate([slab(46 * MM, 52.5 * MM, FY - 2 * MM, FY + 2 * MM, HEM_Z - 11 * MM, HEM_Z - 1 * MM),
+                                        slab(47.6 * MM, 50.6 * MM, FY + 2 * MM, FY + 2.8 * MM, HEM_Z - 4 * MM, HEM_Z + 12 * MM)]), 'cloth_l')
+add('cloth_r', cloth(54.5 * MM, 138 * MM), 'cloth_r'); add('tape_r', slab(52 * MM, 54.5 * MM, FY - 0.5 * MM, FY + 0.5 * MM, TOP_Z, HEM_Z - 1 * MM), 'cloth_r')
+add('teeth_r', teeth(50 * MM, 1.3 * MM), 'cloth_r')
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def timeline(t, segs):
@@ -83,31 +97,52 @@ def rx(a): return Rot.from_rotvec([a, 0, 0])
 I = Rot.identity()
 OPEN = np.radians(20)
 
+DROP = 38 * MM                    # how far below the hem a unit starts, before it is clipped on
+# channels: big unit drop, big clip open, small unit drop, small clip open, small unit pulled out
+SEQ = [(0.5, 1, 0, 1, 0, 1),        # start: garment open, both units off it
+       (0.5, 1, 1, 1, 0, 1),        # press the big unit's clip
+       (0.8, 0, 1, 1, 0, 1),        # bring it up onto the hem
+       (0.4, 0, 0, 1, 0, 1),        # let go: it grips
+       (0.5, 0, 0, 1, 1, 1),        # the small unit: press
+       (0.8, 0, 0, 0, 1, 1),        # onto the other side's hem
+       (0.4, 0, 0, 0, 0, 1),        # grips
+       (0.5, 0, 0, 0, 0, 1),
+       (2.2, 0, 0, 0, 0, 0),        # the reel winds the cord in: the two sides meet, ready to zip
+       (1.6, 0, 0, 0, 0, 0),
+       (1.2, 0, 0, 0, 0, 1),        # pulled apart again
+       (0.4, 0, 1, 0, 1, 1),        # both clips pressed
+       (0.7, 1, 1, 1, 1, 1),        # off the hem
+       (0.4, 1, 0, 1, 0, 1)]
+DUR = int(sum(d for d, *_ in SEQ) * 1000)
+def chan(t, i): return timeline(t, [(d, v[i]) for d, *v in SEQ])
+G = rx(np.pi / 2)                   # in use the clips point up and the lever faces you: model -z -> up, +y -> front
+EXIT = np.array([X0, CY, CZ]); HOLE = np.array([X_HOLE, CY, CZ])
+
 def frames(t):
-    T = [0.6, 0.5, 0.4, 0.5, 0.4, 0.5, 2.4, 1.2, 1.6]       # big clip | small clip | reel pulls | hold | pulled out | hold
-    c = np.cumsum([0] + T) / sum(T); x = t
-    def seg(i): return np.clip((x - c[i]) / (c[i + 1] - c[i]), 0, 1)
-    big_open = np.sin(np.pi * seg(1))
-    small_open = np.sin(np.pi * seg(3))
-    pull = PULL * (1 - ease(seg(6))) + PULL * ease(seg(8))      # small unit offset along +x
-    out = []
+    bd, bo, sd, so, pl = (chan(t, i) for i in range(5))
+    big = np.array([0, 0, DROP * bd]); small = np.array([PULL * pl, 0, DROP * sd])
     piv = np.array([0, PIV_Y, PIV_Z])
+    a, b = EXIT + big, HOLE + small; v = b - a; L = np.linalg.norm(v)
+    out = []
     for n, g in zip(names, groups):
-        if g in ('big', 'reel'):
-            R, p = I, np.zeros(3)
-            if g == 'reel':
-                ang = (pull - PULL) / R_REEL           # cord wound in -> the drum turns
-                R = Rot.from_rotvec([0, ang, 0]); c0 = np.array([RX, CY, CZ]); p = c0 - R.apply(c0)
+        sc = [1, 1, 1]
+        if g == 'big': R, p = I, big
+        elif g == 'reel':
+            R = Rot.from_rotvec([0, (L - L_MAX) / R_REEL, 0]); c0 = np.array([RX, CY, CZ]); p = c0 - R.apply(c0) + big
         elif g in ('big_lever', 'big_spring'):
-            a = OPEN * big_open * (1 if g == 'big_lever' else 0.5)
-            R = rx(a); p = piv - R.apply(piv)
-        elif g in ('small', 'small_lever', 'small_spring'):
-            a = OPEN * small_open * (1 if g == 'small_lever' else 0.5 if g == 'small_spring' else 0)
-            R = rx(a); p = piv - R.apply(piv) + np.array([pull, 0, 0])
+            R = rx(OPEN * bo * (1 if g == 'big_lever' else 0.5)); p = piv - R.apply(piv) + big
+        elif g == 'small': R, p = I, small
+        elif g in ('small_lever', 'small_spring'):
+            R = rx(OPEN * so * (1 if g == 'small_lever' else 0.5)); p = piv - R.apply(piv) + small
+        elif g == 'cloth_l': R, p = I, np.zeros(3)
+        elif g == 'cloth_r': R, p = I, np.array([PULL * pl, 0, 0])
         elif g == 'cord':
-            R, p = I, np.array([X0, 0, 0])
-        out.append((R, p, [1, 1, 1] if g != 'cord' else [X_HOLE + pull - X0, 1, 1]))
+            d = v / L; ax = np.cross([1, 0, 0], d); s_ = np.linalg.norm(ax)
+            R = Rot.from_rotvec(ax / s_ * np.arcsin(min(1, s_))) if s_ > 1e-9 else I
+            p = a; sc = [L, 1, 1]
+        out.append((G * R, G.apply(p), sc))
     return out
+L_MAX = np.linalg.norm(HOLE + np.array([PULL, 0, DROP]) - EXIT)
 
 N = 120
 cents = [np.zeros(3) if n == 'cord' else m.vertices.mean(0) for n, m in zip(names, meshes)]
@@ -124,8 +159,10 @@ for i in range(N):
 open(f'{OUT}/zip.glb', 'wb').write(sc.export(file_type='glb'))
 TEAL, STEEL, BLACK = '#2f8f8e', '#c9ccd1', '#1c1c1e'
 colors = {f'zip_{n}': STEEL for n in names if 'screw' in n or 'spring' in n or n == 'axle'}
-colors.update({'zip_drum': BLACK, 'zip_cord': BLACK, 'zip_marks': '#e8e8e8'})
-mat = {f'zip_{n}': {'metalness': 0.9, 'roughness': 0.3} for n in names if 'screw' in n or 'spring' in n or n == 'axle'}
+colors.update({'zip_drum': BLACK, 'zip_cord': BLACK, 'zip_marks': '#e8e8e8', 'zip_cloth_l': '#232838', 'zip_cloth_r': '#232838',
+               'zip_tape_l': '#2c3242', 'zip_tape_r': '#2c3242', 'zip_teeth_l': STEEL, 'zip_teeth_r': STEEL, 'zip_slider': STEEL})
+mat = {f'zip_{n}': {'metalness': 0.9, 'roughness': 0.3} for n in names if 'screw' in n or 'spring' in n or 'teeth' in n or n in ('axle', 'slider')}
+mat.update({'zip_cloth_l': {'roughness': 0.95}, 'zip_cloth_r': {'roughness': 0.95}})
 mat.update({'zip_housing_lo': {'opacity': 0.35}, 'zip_housing_hi': {'opacity': 0.35}})
 json.dump({'loop': True, 'dur': DUR, 'color': TEAL, 'colors': colors, 'mat': mat,
            'look': {'crease': 30, 'roughness': 0.62, 'env': 0.45}, 'parts': anim},

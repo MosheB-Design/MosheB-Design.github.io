@@ -1,6 +1,6 @@
 """Hedgehog lamp: GLB + looping keyframes for loop-viewer.js (units: metres; Y up).
 
-STL parts: 0 = core (lower body; the spikes are split off as part 3 and light up when the shell is down), 1 = base disc, 2 = outer shell with the holes on top.
+STL parts: 0 = core (lower body; the spikes are split off as part 3; part 4 = the light inside them, seen through their slits), 1 = base disc, 2 = outer shell with the holes on top.
 Pressing the shell slides it down over the core, so the spikes come out through the holes; a second press lets it
 rise again. Closed, the spike tips sit flush in the holes in the same colour as the top, so they all but disappear.
 TRAVEL 34 mm: the slots in the spikes end at y 89.5 (open from 26.5 mm of travel); the shell's top plate (underside
@@ -37,6 +37,17 @@ v, F = parts[0]; up = v[F].mean(1)[:, 1] > 76.5 * MM
 def sub(F):
     u, inv = np.unique(F, return_inverse=True); return v[u], inv.reshape(-1, 3)
 parts[0] = sub(F[~up]); parts.append(sub(F[up]))
+# the light: the spikes are tubes (bore 8 mm) with slits; a lit rod inside each one shows only through the slits
+spikes = trimesh.Trimesh(*parts[3], process=False).split(only_watertight=False)
+rods = []
+for sp in spikes:
+    v = sp.vertices; c = v.mean(0)
+    if v[:, 1].max() - v[:, 1].min() < 20 * MM: continue
+    r = trimesh.creation.cylinder(radius=3.7 * MM, height=36 * MM, sections=24)
+    r.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0])); r.apply_translation([c[0], 95 * MM, c[2]])
+    rods.append(r)
+light = trimesh.util.concatenate(rods); parts.append((light.vertices, light.faces))
+print('light rods', len(rods))
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def timeline(t, segs):
@@ -63,6 +74,6 @@ for i in range(N):
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
-           'glow': {'n': ['lamp3'], 'color': '#ffc46b', 'emissive': 0.8, 'power': 0.1, 'light': np.round([cents[3][0], 0.1, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
+           'glow': {'n': ['lamp4'], 'color': '#ffbf5e', 'emissive': 3.0, 'power': 0.05, 'light': np.round([cents[3][0], 0.088, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')
