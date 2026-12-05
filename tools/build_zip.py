@@ -48,16 +48,15 @@ cord = cyl(0.45 * MM, 1.0, 'x', [0.5, 0, 0], sections=12)          # 1 m long fr
 # --- clips: lever pivots on the x axis at y 22.7, z 23.3 (where its V meets the jaw's), tip at small z
 PIV_Y, PIV_Z = 22.7 * MM, 23.3 * MM
 def spring(xc):
-    """C-shaped steel spring between the jaw and the lever, seen through the window of the lever"""
-    pts = []
-    for a in np.linspace(-np.pi / 2, np.pi / 2, 14):
-        pts.append([0, 23.5 * MM + 3.2 * MM * np.sin(a), 17 * MM - 3.2 * MM * np.cos(a)])
-    segs = []
-    for p0, p1 in zip(pts[:-1], pts[1:]):
-        d = np.array(p1) - np.array(p0); L = np.linalg.norm(d)
-        b = trimesh.creation.box(extents=[4.6 * MM, 0.7 * MM, L + 0.2 * MM])
-        ang = np.arctan2(d[1], d[2]); b.apply_transform(trimesh.transformations.rotation_matrix(-ang, [1, 0, 0]))
-        b.apply_translation([xc, (p0[1] + p1[1]) / 2, (p0[2] + p1[2]) / 2]); segs.append(b)
+    """the steel spring of the clip, curved, seen through the window of the lever (as on the real clips)"""
+    segs = []; R = 4.2 * MM; zc, yc = 20.5 * MM, 25.4 * MM
+    ang = np.linspace(-1.0, 1.0, 16)
+    pts = [(yc + R * np.cos(t), zc + R * np.sin(t)) for t in ang]
+    for (y0, z0), (y1, z1) in zip(pts[:-1], pts[1:]):
+        L = np.hypot(y1 - y0, z1 - z0)
+        bx = trimesh.creation.box(extents=[6.6 * MM, 0.8 * MM, L + 0.15 * MM])
+        bx.apply_transform(trimesh.transformations.rotation_matrix(-np.arctan2(y1 - y0, z1 - z0), [1, 0, 0]))
+        bx.apply_translation([xc, (y0 + y1) / 2, (z0 + z1) / 2]); segs.append(bx)
     return trimesh.util.concatenate(segs)
 
 BIG_X, SMALL_X = 18.25 * MM, (79 - 6.25) * MM
@@ -130,10 +129,10 @@ def frames(t):
         elif g == 'reel':
             R = Rot.from_rotvec([0, (L - L_MAX) / R_REEL, 0]); c0 = np.array([RX, CY, CZ]); p = c0 - R.apply(c0) + big
         elif g in ('big_lever', 'big_spring'):
-            R = rx(OPEN * bo * (1 if g == 'big_lever' else 0.5)); p = piv - R.apply(piv) + big
+            R = rx(OPEN * bo * 1); p = piv - R.apply(piv) + big
         elif g == 'small': R, p = I, small
         elif g in ('small_lever', 'small_spring'):
-            R = rx(OPEN * so * (1 if g == 'small_lever' else 0.5)); p = piv - R.apply(piv) + small
+            R = rx(OPEN * so * 1); p = piv - R.apply(piv) + small
         elif g == 'cloth_l': R, p = I, np.zeros(3)
         elif g == 'cloth_r': R, p = I, np.array([PULL * pl, 0, 0])
         elif g == 'cord':
