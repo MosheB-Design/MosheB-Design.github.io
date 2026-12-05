@@ -42,7 +42,7 @@ PHI = np.arctan2(-E[1], D)                    # forward tip that puts the fold l
 
 # real slots cut through the board (not painted on): one in the bottom for the stand, one at the base of the front lip
 SX0, SX1 = W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM
-SZ0, SZ1 = SLOT_Z - 0.3 * MM, SLOT_Z + 6.3 * MM   # the tab goes through at an angle (58 deg), so the cut is a bit wider than the board
+SZ0, SZ1 = SLOT_Z - 0.5 * MM, SLOT_Z + T + 0.5 * MM   # the creased tab goes through square to the bottom
 LY0, LY1 = T, 2 * T + 1 * MM                 # the closed tab enters the lip just above the bottom
 body = trimesh.util.concatenate([
     slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, SZ1, D),                   # bottom, around the stand slot
@@ -83,43 +83,34 @@ def timeline(t, segs):
 
 OPEN = np.radians(-115)
 A_DOWN = np.radians(-270)
-FOLD = np.radians(-25)                        # the tab is creased a little toward the box: it goes into the slot almost upright and hooks
-def _end(a, b, f=FOLD):
-    Rl = rx(a); Rf = Rl * rx(b); pf = Rl.apply(FRONT_H) + HINGE
-    return Rf.apply([0, 0, FP]) + pf, (Rf * rx(f)).apply([0, 0, 1])
 from scipy.optimize import fsolve
-_S = _end(A_DOWN, B_STAND)[0]
-# push in: the tab goes through the slot along its own axis, from its tip at the slot (u = TAB) to all the way in (u = 0)
-_us = np.linspace(0, TAB, 25); _ab = []; _g = [A_DOWN, B_STAND]
+def _end(a, b):
+    Rl = rx(a); Rf = Rl * rx(b); return Rf.apply([0, 0, FP]) + Rl.apply(FRONT_H) + HINGE
+_S = _end(A_DOWN, B_STAND)                    # the front panel's end, at the slot
+# the tab is creased to stand square to the bottom (all hinges are about x, so its angle is a + b + fold), and it is
+# pushed straight up into the slot: the panel's end rises from U0 below the slot, and the lid, which hangs a little off
+# the back wall while the tab lines up, comes against the wall only as the tab goes in
+UP = -np.pi / 2                               # rx(-90 deg) points the tab straight up
+def tab_fold(a, b): return (UP - a - b + np.pi) % (2 * np.pi) - np.pi
+U0 = TAB + 2 * MM
+_us = np.linspace(0, U0, 30); _ab = []; _g = [A_DOWN, B_STAND]
 for u in _us:
-    _g = fsolve(lambda x: (_end(*x)[0] + u * _end(*x)[1] - _S)[1:], _g, xtol=1e-12); _ab.append(_g)
+    _g = fsolve(lambda x: (_end(*x) - _S - [0, -u, 0])[1:], _g, xtol=1e-12); _ab.append(_g)
 _ab = np.array(_ab)
 def insert_pose(u): return np.interp(u, _us, _ab[:, 0]), np.interp(u, _us, _ab[:, 1])
-# before that: the creased tab is pressed against the outside of the bottom and slides along it to the slot
-def _tip(a, b, f=FOLD):
-    Rl = rx(a); Rf = Rl * rx(b); pf = Rl.apply(FRONT_H) + HINGE; Rt = Rf * rx(f); pt = Rf.apply([0, 0, FP]) + pf
-    return max((Rt.apply([0, y, TAB]) + pt for y in (-T, 0)), key=lambda p: p[1])
-SLIDE = 30 * MM
-_ss = np.linspace(0, SLIDE, 25); _sb = []; _g = list(insert_pose(TAB))
-for sv in _ss:
-    _g = fsolve(lambda x: (_tip(*x) - np.array([0, 0, _S[2] + sv]))[1:], _g, xtol=1e-12); _sb.append(_g)
-_sb = np.array(_sb)
-def slide_pose(sv): return np.interp(sv, _ss, _sb[:, 0]), np.interp(sv, _ss, _sb[:, 1])
-K1, K2 = 2.45, 2.72                           # panel folded in, tab on the bottom | slid to the slot | pushed in
+A_GAP, B_GAP = insert_pose(U0)                # lid a little off the back, panel lined up under the slot
+K1 = 2.5                                      # panel folded in and tab creased | pushed up into the slot
 def frames(t):
     # 0 closed | 1 open as a box | hold | 2 lid down the back | 3 front panel folds in, tab in the slot | 4 box tips
     s = [(0.8, 0), (1.4, 1), (1.0, 1), (1.8, 2), (2.4, 3), (1.3, 4), (2.2, 4), (1.3, 3), (2.0, 2), (1.8, 1), (0.6, 1), (1.4, 0)]
     k = timeline(t, s)
-    a = OPEN * np.clip(k, 0, 1) + (np.radians(-270) - OPEN) * np.clip(k - 1, 0, 1)
-    b = np.pi / 2 * (1 - np.clip(k, 0, 1)) + B_STAND * np.clip(k - 2, 0, 1)
-    fold = FOLD * ease((k - 2) / (K1 - 2)) if k > 2 else 0.0   # the tab is creased while the panel comes in
-    if 2 < k < 3:                             # the front panel goes under the box, the tab slides along the bottom and into the slot
-        if k < K1:
-            a_s, b_s = slide_pose(SLIDE); f = ease((k - 2) / (K1 - 2)); a = A_DOWN + (a_s - A_DOWN) * f; b = b_s * f
-        elif k < K2:
-            a, b = slide_pose(SLIDE * (1 - ease((k - K1) / (K2 - K1))))
-        else:
-            a, b = insert_pose(TAB * (1 - (k - K2) / (3 - K2)))
+    a = OPEN * np.clip(k, 0, 1) + (A_GAP - OPEN) * np.clip(k - 1, 0, 1)    # down the back, but not against it yet
+    b = np.pi / 2 * (1 - np.clip(k, 0, 1))
+    fold = 0.0
+    if 2 < k < K1:                            # the front panel folds in under the slot while the tab is creased square
+        f = ease((k - 2) / (K1 - 2)); b = B_GAP * f; fold = tab_fold(A_GAP, B_GAP) * f
+    elif k >= K1:                             # pushed straight up into the slot; the lid closes onto the back
+        a, b = insert_pose(U0 * (1 - np.clip((k - K1) / (3 - K1), 0, 1))); fold = tab_fold(a, b)
     tip = PHI * np.clip(k - 3, 0, 1)
     front_pt = np.array([0, 0, D])
     Rb = rx(tip); pb = front_pt - Rb.apply(front_pt)
