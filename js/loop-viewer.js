@@ -66,11 +66,19 @@ async function start(stage, status) {
       pm.dispose();
     }
   }
+  // optional anim.mat: per-part overrides, e.g. { part: { metalness, roughness, opacity } } for metal parts or a
+  // see-through housing that shows the mechanism inside
   const mats = {};
-  const matFor = c => mats[c] || (mats[c] = look
-    ? new THREE.MeshPhysicalMaterial({ color: c, roughness: look.roughness ?? 0.5, metalness: look.metalness ?? 0,
-        clearcoat: look.clearcoat ?? 0, clearcoatRoughness: look.clearcoatRoughness ?? 0.4, envMapIntensity: look.env ?? 1 })
-    : new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: true }));
+  const matFor = (c, o = {}) => {
+    const key = c + JSON.stringify(o);
+    if (mats[key]) return mats[key];
+    const m = look
+      ? new THREE.MeshPhysicalMaterial({ color: c, roughness: o.roughness ?? look.roughness ?? 0.5, metalness: o.metalness ?? look.metalness ?? 0,
+          clearcoat: look.clearcoat ?? 0, clearcoatRoughness: look.clearcoatRoughness ?? 0.4, envMapIntensity: look.env ?? 1 })
+      : new THREE.MeshStandardMaterial({ color: c, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0, flatShading: true });
+    if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; }
+    return (mats[key] = m);
+  };
   const byName = Object.fromEntries(anim.parts.map(a => [a.n, a]));
   const parts = [];
   gltf.scene.traverse(o => {
@@ -78,9 +86,11 @@ async function start(stage, status) {
     o.geometry.deleteAttribute('color');
     if (look) o.geometry = creased(o.geometry, THREE.MathUtils.degToRad(look.crease ?? 35));
     else o.geometry.computeVertexNormals();
-    o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color);
+    o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color, anim.mat && anim.mat[o.name]);
+    if (o.material.transparent) o.renderOrder = 1;
     const a = byName[o.name];
-    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)) });
+    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)),
+                 S: a.s && a.s.map(v => new THREE.Vector3(...v)) });   // optional per-frame scale (a cord that gets shorter)
   });
   const model = new THREE.Group();
   parts.forEach(p => model.add(p.mesh));
@@ -108,6 +118,7 @@ async function start(stage, status) {
     for (const p of parts) {
       p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
       p.mesh.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
+      if (p.S) p.mesh.scale.lerpVectors(p.S[k], p.S[k2], f);
     }
     if (glowMat) {
       const g = glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
