@@ -3,7 +3,8 @@
 STL parts: 0 = core (lower body + the spikes), 1 = base disc, 2 = outer shell with the holes on top.
 Pressing the shell slides it down over the core, so the spikes come out through the holes; a second press lets it
 rise again. Closed, the spike tips sit flush in the holes in the same colour as the top, so they all but disappear.
-TRAVEL 27 mm: the shell top comes down to the spike plate (y 89), below the bottom of the slots in the spikes (y ~93). usage: python3 build_lamp.py <stl> <outdir>
+TRAVEL 34 mm: the slots in the spikes end at y 89.5 (open from 26.5 mm of travel); the shell's top plate (underside
+y 113) would meet the core's top (y 76) at 37 mm, so it stops 3 mm before that, with the spikes clear below the slots. usage: python3 build_lamp.py <stl> <outdir>
 """
 import sys, json, numpy as np, trimesh
 from scipy.spatial.transform import Rotation as Rot
@@ -13,7 +14,7 @@ from stlsplit import load, split_closed
 STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'
 MM = 0.001
 import os
-TRAVEL = float(os.environ.get("TRAVEL", 27)) * MM
+TRAVEL = float(os.environ.get("TRAVEL", 34)) * MM
 DUR = 6000
 
 def cluster(tri, cell):
