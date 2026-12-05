@@ -40,19 +40,22 @@ B_STAND = c + np.radians(270)
 B_STAND = (B_STAND + np.pi) % (2 * np.pi) - np.pi
 PHI = np.arctan2(-E[1], D)                    # forward tip that puts the fold line E on the floor
 
+# real slots cut through the board (not painted on): one in the bottom for the stand, one at the base of the front lip
+SX0, SX1 = W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM
+SZ0, SZ1 = SLOT_Z - 2 * MM, SLOT_Z + 2 * MM
+LY0, LY1 = T, 2 * T + 1 * MM                 # the closed tab enters the lip just above the bottom
 body = trimesh.util.concatenate([
-    slab(0, W, 0, T, 0, D),                  # bottom
+    slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, SZ1, D),                   # bottom, around the stand slot
+    slab(0, SX0, 0, T, SZ0, SZ1), slab(SX1, W, 0, T, SZ0, SZ1),
     slab(0, W, 0, H, 0, T),                  # back
-    slab(0, W, 0, LIP, D - T, D),            # front lip
+    slab(0, W, 0, LY0, D - T, D), slab(0, W, LY1, LIP, D - T, D),         # front lip, around the front slot
+    slab(0, SX0, LY0, LY1, D - T, D), slab(SX1, W, LY0, LY1, D - T, D),
     slab(0, T, 0, H, 0, D),                  # left
     slab(W - T, W, 0, H, 0, D),              # right
 ])
-slot = slab(W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM, -0.4 * MM, 0.2 * MM, SLOT_Z - 2 * MM, SLOT_Z + 2 * MM)
 lid = slab(T * 0.3, W - T * 0.3, -T, 0, 0, LT)                       # own frame: hinge = x axis, along +z
 front = slab(T * 0.3, W - T * 0.3, -T, 0, 0, FP)                      # own frame: hinge = x axis, along +z
 tab = slab(W / 2 - TABW / 2, W / 2 + TABW / 2, -T, 0, 0, TAB)           # own frame: hinge at the end of the front panel
-# closed, the tab goes into a slot in the fold between the bottom and the front lip
-slot_front = slab(W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM, 0, T + 1 * MM, D - 0.2 * MM, D + 0.4 * MM)
 FRONT_H = np.array([0, 0, LT])               # front-panel hinge in the lid frame
 
 # side ears of the lid: trapezoid flaps hinged on the long edges of the top panel; closed they fold down inside the
@@ -97,10 +100,10 @@ def frames(t):
     Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1))); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
-    return [(Rb, pb), (Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rb, pb), (Rt, pt)]
+    return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt)]
 
 def export(name):
-    meshes = [body, slot, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R, slot_front, tab]
+    meshes = [body, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R, tab]
     cents = [m.vertices.mean(0) for m in meshes]
     sc = trimesh.Scene()
     for k, m in enumerate(meshes):
@@ -112,7 +115,7 @@ def export(name):
             anim[k]['p'].append(np.round(R.apply(cents[k]) + p, 5).tolist())
             anim[k]['q'].append(np.round(R.as_quat(), 5).tolist())
     open(f'{OUT}/{name}.glb', 'wb').write(sc.export(file_type='glb'))
-    json.dump({'loop': True, 'dur': DUR, 'color': '#c9a87e', 'colors': {f'{name}1': '#3b3027', f'{name}8': '#3b3027'}, 'parts': anim},
+    json.dump({'loop': True, 'dur': DUR, 'color': '#c9a87e', 'colors': {}, 'parts': anim},
               open(f'{OUT}/{name}-anim.json', 'w'), separators=(',', ':'))
     print(name, 'tip', round(np.degrees(PHI), 1), 'slot from back mm', round(SLOT_Z / MM, 1), 'front fold deg', round(np.degrees(B_STAND), 1))
 

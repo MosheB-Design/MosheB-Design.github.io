@@ -86,12 +86,33 @@ async function start(stage, status) {
   parts.forEach(p => model.add(p.mesh));
   scene.add(model);
 
+  // optional anim.glow: parts that light up during the loop, like a lamp turning on.
+  // { n: [part names], color, emissive: strength, light: [x, y, z] of a point light, power, k: per-frame level 0..1 }
+  const glow = anim.glow;
+  let glowMat = null, glowLight = null;
+  if (glow) {
+    glowMat = matFor(anim.color).clone();
+    glowMat.emissive = new THREE.Color(glow.color);
+    glowMat.emissiveIntensity = 0;
+    parts.forEach(p => { if (glow.n.includes(p.mesh.name)) p.mesh.material = glowMat; });
+    if (glow.light) {
+      glowLight = new THREE.PointLight(glow.color, 0, 0, 2);
+      glowLight.position.set(...glow.light);
+      model.add(glowLight);
+    }
+  }
+
   const N = parts[0].P.length;
   function pose(t) {                       // t in [0, 1): loops back to the first frame
     const x = ((t % 1) + 1) % 1 * N, k = Math.floor(x) % N, k2 = (k + 1) % N, f = x - Math.floor(x);
     for (const p of parts) {
       p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
       p.mesh.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
+    }
+    if (glowMat) {
+      const g = glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
+      glowMat.emissiveIntensity = g * (glow.emissive ?? 1.5);
+      if (glowLight) glowLight.intensity = g * (glow.power ?? 0.01);
     }
   }
 

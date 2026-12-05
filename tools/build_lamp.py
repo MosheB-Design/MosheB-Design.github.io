@@ -1,6 +1,6 @@
 """Hedgehog lamp: GLB + looping keyframes for loop-viewer.js (units: metres; Y up).
 
-STL parts: 0 = core (lower body + the spikes), 1 = base disc, 2 = outer shell with the holes on top.
+STL parts: 0 = core (lower body; the spikes are split off as part 3 and light up when the shell is down), 1 = base disc, 2 = outer shell with the holes on top.
 Pressing the shell slides it down over the core, so the spikes come out through the holes; a second press lets it
 rise again. Closed, the spike tips sit flush in the holes in the same colour as the top, so they all but disappear.
 TRAVEL 34 mm: the slots in the spikes end at y 89.5 (open from 26.5 mm of travel); the shell's top plate (underside
@@ -32,6 +32,11 @@ for s, e in P:
     if True:   # full resolution: vertex-cluster decimation leaves blotches once the surface is smooth-shaded
         m = trimesh.Trimesh(tri.reshape(-1, 3), np.arange((e - s) * 3).reshape(-1, 3), process=True); v, F = m.vertices, m.faces
     parts.append((v, F))
+# the spikes (core faces above the body's top, y 76) become their own part, so that they can light up
+v, F = parts[0]; up = v[F].mean(1)[:, 1] > 76.5 * MM
+def sub(F):
+    u, inv = np.unique(F, return_inverse=True); return v[u], inv.reshape(-1, 3)
+parts[0] = sub(F[~up]); parts.append(sub(F[up]))
 
 def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
 def timeline(t, segs):
@@ -47,14 +52,17 @@ for k, (v, F) in enumerate(parts):
     sc.add_geometry(trimesh.Trimesh(v - c, F, process=False), node_name=f'lamp{k}', geom_name=f'lamp{k}')
 N = 90; I = [0, 0, 0, 1]
 anim = [{'n': f'lamp{k}', 'p': [], 'q': []} for k in range(len(parts))]
+glow = []
 for i in range(N):
     # up | pressed down (spikes out) | hold | released, back up | hold
-    d = timeline(i / N, [(1.2, 0), (0.9, 1), (2.2, 1), (0.9, 0), (0.8, 0)]) * TRAVEL
+    v = timeline(i / N, [(1.2, 0), (0.9, 1), (2.2, 1), (0.9, 0), (0.8, 0)]); d = v * TRAVEL
+    glow.append(round(float(np.clip((v - 0.96) / 0.04, 0, 1)), 3))     # the light comes on once the shell is all the way down
     for k, c in enumerate(cents):
         p = c - np.array([0, d, 0]) if k == 2 else c
         anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
-           'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55}, 'parts': anim},
+           'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
+           'glow': {'n': ['lamp3'], 'color': '#ffc46b', 'emissive': 0.8, 'power': 0.1, 'light': np.round([cents[3][0], 0.1, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')
