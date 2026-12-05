@@ -2,7 +2,8 @@
 
 STL parts: 0 = core (lower body + the spikes), 1 = base disc, 2 = outer shell with the holes on top.
 Pressing the shell slides it down over the core, so the spikes come out through the holes; a second press lets it
-rise again. usage: python3 build_lamp.py <stl> <outdir>
+rise again. Closed, the spike tips sit flush in the holes in the same colour as the top, so they all but disappear.
+TRAVEL 27 mm: the shell top comes down to the spike plate (y 89), below the bottom of the slots in the spikes (y ~93). usage: python3 build_lamp.py <stl> <outdir>
 """
 import sys, json, numpy as np, trimesh
 from scipy.spatial.transform import Rotation as Rot
@@ -11,7 +12,8 @@ from stlsplit import load, split_closed
 
 STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'
 MM = 0.001
-TRAVEL = 25 * MM
+import os
+TRAVEL = float(os.environ.get("TRAVEL", 27)) * MM
 DUR = 6000
 
 def cluster(tri, cell):
@@ -52,6 +54,6 @@ for i in range(N):
         p = c - np.array([0, d, 0]) if k == 2 else c
         anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
-json.dump({'loop': True, 'dur': DUR, 'color': '#3a3a3c', 'colors': {'lamp2': '#2a2a2c'}, 'parts': anim},
+json.dump({'loop': True, 'dur': DUR, 'color': '#2a2a2c', 'colors': {}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')
