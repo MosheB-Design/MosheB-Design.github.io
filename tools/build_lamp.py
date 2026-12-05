@@ -39,13 +39,13 @@ def sub(F):
 parts[0] = sub(F[~up]); parts.append(sub(F[up]))
 # the light: the spikes are tubes with slits; a lit rod filling each one (inside the wall too) shows only in the slits, flush with the surface
 spikes = trimesh.Trimesh(*parts[3], process=False).split(only_watertight=False)
-rods = []
+rods = []; rod_xz = []
 for sp in spikes:
     v = sp.vertices; c = v.mean(0)
     if v[:, 1].max() - v[:, 1].min() < 20 * MM: continue
     r = trimesh.creation.cylinder(radius=5.9 * MM, height=36 * MM, sections=24)
     r.apply_transform(trimesh.transformations.rotation_matrix(np.pi / 2, [1, 0, 0])); r.apply_translation([c[0], 95 * MM, c[2]])
-    rods.append(r)
+    rods.append(r); rod_xz.append([c[0], c[2]])
 light = trimesh.util.concatenate(rods); parts.append((light.vertices, light.faces))
 print('light rods', len(rods))
 
@@ -71,9 +71,14 @@ for i in range(N):
     for k, c in enumerate(cents):
         p = c - np.array([0, d, 0]) if k == 2 else c
         anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
+# the lit area: point lights spread over the field of spikes, just above the lowered shell, reaching only a few cm,
+# so that the light pools on the top around the spikes
+_c = np.mean(rod_xz, 0); _r = np.max(np.linalg.norm(np.array(rod_xz) - _c, axis=1))
+lights = [[_c[0], 0.088, _c[1]]] + [[_c[0] + 0.62 * _r * np.cos(a), 0.088, _c[1] + 0.62 * _r * np.sin(a)] for a in np.arange(6) * np.pi / 3]
+lights = np.round(lights, 4).tolist()
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
-           'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.3, 'dist': 0.08, 'light': np.round([cents[3][0], 0.088, cents[3][2]], 4).tolist(), 'k': glow}, 'parts': anim},
+           'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.08, 'dist': 0.045, 'bloom': {'strength': 0.3, 'radius': 0.1, 'threshold': 1.0}, 'light': lights, 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')

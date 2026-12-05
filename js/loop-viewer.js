@@ -97,18 +97,22 @@ async function start(stage, status) {
   scene.add(model);
 
   // optional anim.glow: parts that light up during the loop, like a lamp turning on.
-  // { n: [part names], color, emissive: strength, light: [x, y, z] of a point light, power, k: per-frame level 0..1 }
+  // { n: [part names], color, emissive: strength, light: [x, y, z] or a list of them (point lights), power, dist,
+  //   bloom: { strength, radius, threshold } (the light spills out around what glows), k: per-frame level 0..1 }
   const glow = anim.glow;
-  let glowMat = null, glowLight = null;
+  let glowMat = null, glowLights = [], bloomPass = null, composer = null;
   if (glow) {
     glowMat = matFor(anim.color).clone();
     glowMat.emissive = new THREE.Color(glow.color);
     glowMat.emissiveIntensity = 0;
     parts.forEach(p => { if (glow.n.includes(p.mesh.name)) p.mesh.material = glowMat; });
     if (glow.light) {
-      glowLight = new THREE.PointLight(glow.color, 0, glow.dist ?? 0, 2);   // dist: how far the light reaches
-      glowLight.position.set(...glow.light);
-      model.add(glowLight);
+      for (const at of Array.isArray(glow.light[0]) ? glow.light : [glow.light]) {
+        const l = new THREE.PointLight(glow.color, 0, glow.dist ?? 0, 2);   // dist: how far the light reaches
+        l.position.set(...at);
+        model.add(l);
+        glowLights.push(l);
+      }
     }
   }
 
@@ -123,7 +127,8 @@ async function start(stage, status) {
     if (glowMat) {
       const g = glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
       glowMat.emissiveIntensity = g * (glow.emissive ?? 1.5);
-      if (glowLight) glowLight.intensity = g * (glow.power ?? 0.01);
+      for (const l of glowLights) l.intensity = g * (glow.power ?? 0.01);
+      if (bloomPass) bloomPass.strength = g * (glow.bloom.strength ?? 1);
     }
   }
 
@@ -133,6 +138,18 @@ async function start(stage, status) {
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), R = size.length() / 2;
   const camera = new THREE.PerspectiveCamera(22, 1, R / 50, R * 20);
   const dir = new THREE.Vector3(...(stage.dataset.view || '-1,0.6,1.4').split(',').map(Number)).normalize();
+  if (glow && glow.bloom) {
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+    // the glow is drawn over the panel colour, so the scene gets that colour as its background
+    scene.background = new THREE.Color(getComputedStyle(stage.closest('.m3d-box') || stage).backgroundColor);
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), 0, glow.bloom.radius ?? 0.4, glow.bloom.threshold ?? 1);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
   // distance at which the whole movement stays in frame from every angle of the slow turn
   const SWAY = THREE.MathUtils.degToRad(32);   // the camera swings gently left and right instead of turning all the way round
   const corners = [];
@@ -187,6 +204,7 @@ async function start(stage, status) {
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     dist = fit();
@@ -214,6 +232,6 @@ async function start(stage, status) {
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
     }
     if (touched) place(yaw, pitch);
-    renderer.render(scene, camera);
+    if (composer) composer.render(); else renderer.render(scene, camera);
   });
 }

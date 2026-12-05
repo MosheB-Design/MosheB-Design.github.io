@@ -190,6 +190,7 @@ T.update({
 "המברשת מתקצרת ומתארכת.": "The brush retracting and extending.",
 "המארז נפתח, זיז האחיזה זז לאורך החריץ, והדיסק און קי יוצא החוצה.": "The case opens, the grip tab slides along the slot, and the USB drive comes out.",
 "גוררים לצדדים כדי לסובב": "Drag sideways to rotate",
+"מחברים את המכשיר לשולי הבגד משני צידי הרוכסן, וגלגלת המשיכה מקרבת אותם זה לזה. את הרוכסן מחברים וסוגרים ביד אחת.": "Clip the device onto the hem on both sides of the zipper, and the pulling reel brings them close together. Then the zipper is joined and closed with one hand.",
 "לחיצה על גוף התאורה מורידה אותו, והקוצים יוצאים דרך החורים. לחיצה נוספת מחזירה אותו למעלה.": "Pressing the lamp body lowers it and the spikes come out through the holes. A second press brings it back up.",
 "המכסה נפתח, מתקפל אחורה לרגל תמיכה, והקופסה נוטה ונהיית מדף נטוי.": "The lid opens and folds back into a support leg, and the box tilts into an inclined shelf.",
 })
