@@ -1,0 +1,57 @@
+"""Hedgehog lamp: GLB + looping keyframes for loop-viewer.js (units: metres; Y up).
+
+STL parts: 0 = core (lower body + the spikes), 1 = base disc, 2 = outer shell with the holes on top.
+Pressing the shell slides it down over the core, so the spikes come out through the holes; a second press lets it
+rise again. usage: python3 build_lamp.py <stl> <outdir>
+"""
+import sys, json, numpy as np, trimesh
+from scipy.spatial.transform import Rotation as Rot
+sys.path.insert(0, '..')
+from stlsplit import load, split_closed
+
+STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'
+MM = 0.001
+TRAVEL = 25 * MM
+DUR = 6000
+
+def cluster(tri, cell):
+    v = tri.reshape(-1, 3); key = np.floor(v / cell).astype(np.int64)
+    _, inv = np.unique(key, axis=0, return_inverse=True); inv = inv.ravel()
+    sums = np.zeros((inv.max() + 1, 3)); np.add.at(sums, inv, v); cnt = np.bincount(inv)[:, None]
+    nv = sums / cnt; F = inv.reshape(-1, 3)
+    F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
+    return nv, F
+
+V = load(STL); P = split_closed(V)
+parts = []
+for s, e in P:
+    tri = V[s:e] * MM
+    if e - s > 20000: v, F = cluster(tri, 0.0005)
+    else:
+        m = trimesh.Trimesh(tri.reshape(-1, 3), np.arange((e - s) * 3).reshape(-1, 3), process=True); v, F = m.vertices, m.faces
+    parts.append((v, F))
+
+def ease(x): x = np.clip(x, 0, 1); return x * x * (3 - 2 * x)
+def timeline(t, segs):
+    T = sum(d for d, _ in segs); x = t * T; prev = segs[-1][1]
+    for d, v in segs:
+        if x <= d: return prev + (v - prev) * ease(x / d) if d else v
+        x -= d; prev = v
+    return segs[-1][1]
+
+sc = trimesh.Scene(); cents = []
+for k, (v, F) in enumerate(parts):
+    c = v.mean(0); cents.append(c)
+    sc.add_geometry(trimesh.Trimesh(v - c, F, process=False), node_name=f'lamp{k}', geom_name=f'lamp{k}')
+N = 90; I = [0, 0, 0, 1]
+anim = [{'n': f'lamp{k}', 'p': [], 'q': []} for k in range(len(parts))]
+for i in range(N):
+    # up | pressed down (spikes out) | hold | released, back up | hold
+    d = timeline(i / N, [(1.2, 0), (0.9, 1), (2.2, 1), (0.9, 0), (0.8, 0)]) * TRAVEL
+    for k, c in enumerate(cents):
+        p = c - np.array([0, d, 0]) if k == 2 else c
+        anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
+open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
+json.dump({'loop': True, 'dur': DUR, 'color': '#3a3a3c', 'colors': {'lamp2': '#2a2a2c'}, 'parts': anim},
+          open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
+print('lamp', [len(F) for _, F in parts], 'tris')
