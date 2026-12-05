@@ -53,21 +53,68 @@ async function start(stage, status) {
   rim.position.set(2, 1, -2);
   scene.add(rim);
 
+  // optional anim.look: a real material instead of the plain CAD look – smooth normals that keep sharp edges,
+  // a physical material and soft studio reflections. { crease, roughness, metalness, clearcoat, clearcoatRoughness, env }
+  const look = anim.look;
+  let creased = null;
+  if (look) {
+    creased = (await import('three/addons/utils/BufferGeometryUtils.js')).toCreasedNormals;
+    if (look.env) {
+      const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    }
+  }
+  // optional anim.mat: per-part overrides, e.g. { part: { metalness, roughness, opacity } } for metal parts or a
+  // see-through housing that shows the mechanism inside
   const mats = {};
-  const matFor = c => mats[c] || (mats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: true }));
+  const matFor = (c, o = {}) => {
+    const key = c + JSON.stringify(o);
+    if (mats[key]) return mats[key];
+    const m = look
+      ? new THREE.MeshPhysicalMaterial({ color: c, roughness: o.roughness ?? look.roughness ?? 0.5, metalness: o.metalness ?? look.metalness ?? 0,
+          clearcoat: look.clearcoat ?? 0, clearcoatRoughness: look.clearcoatRoughness ?? 0.4, envMapIntensity: look.env ?? 1 })
+      : new THREE.MeshStandardMaterial({ color: c, roughness: o.roughness ?? 0.55, metalness: o.metalness ?? 0, flatShading: true });
+    if (o.opacity != null) { m.transparent = true; m.opacity = o.opacity; m.depthWrite = false; }
+    return (mats[key] = m);
+  };
   const byName = Object.fromEntries(anim.parts.map(a => [a.n, a]));
   const parts = [];
   gltf.scene.traverse(o => {
     if (!o.isMesh || !byName[o.name]) return;
     o.geometry.deleteAttribute('color');
-    o.geometry.computeVertexNormals();
-    o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color);
+    if (look) o.geometry = creased(o.geometry, THREE.MathUtils.degToRad(look.crease ?? 35));
+    else o.geometry.computeVertexNormals();
+    o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color, anim.mat && anim.mat[o.name]);
+    if (o.material.transparent) o.renderOrder = 1;
     const a = byName[o.name];
-    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)) });
+    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)),
+                 S: a.s && a.s.map(v => new THREE.Vector3(...v)) });   // optional per-frame scale (a cord that gets shorter)
   });
   const model = new THREE.Group();
   parts.forEach(p => model.add(p.mesh));
   scene.add(model);
+
+  // optional anim.glow: parts that light up during the loop, like a lamp turning on.
+  // { n: [part names], color, emissive: strength, light: [x, y, z] or a list of them (point lights), power, dist,
+  //   bloom: { strength, radius, threshold } (the light spills out around what glows), k: per-frame level 0..1 }
+  const glow = anim.glow;
+  let glowMat = null, glowLights = [], bloomPass = null, composer = null;
+  if (glow) {
+    glowMat = matFor(anim.color).clone();
+    glowMat.emissive = new THREE.Color(glow.color);
+    glowMat.emissiveIntensity = 0;
+    parts.forEach(p => { if (glow.n.includes(p.mesh.name)) p.mesh.material = glowMat; });
+    if (glow.light) {
+      for (const at of Array.isArray(glow.light[0]) ? glow.light : [glow.light]) {
+        const l = new THREE.PointLight(glow.color, 0, glow.dist ?? 0, 2);   // dist: how far the light reaches
+        l.position.set(...at);
+        model.add(l);
+        glowLights.push(l);
+      }
+    }
+  }
 
   const N = parts[0].P.length;
   function pose(t) {                       // t in [0, 1): loops back to the first frame
@@ -75,6 +122,13 @@ async function start(stage, status) {
     for (const p of parts) {
       p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
       p.mesh.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
+      if (p.S) p.mesh.scale.lerpVectors(p.S[k], p.S[k2], f);
+    }
+    if (glowMat) {
+      const g = glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
+      glowMat.emissiveIntensity = g * (glow.emissive ?? 1.5);
+      for (const l of glowLights) l.intensity = g * (glow.power ?? 0.01);
+      if (bloomPass) bloomPass.strength = g * (glow.bloom.strength ?? 1);
     }
   }
 
@@ -84,6 +138,18 @@ async function start(stage, status) {
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), R = size.length() / 2;
   const camera = new THREE.PerspectiveCamera(22, 1, R / 50, R * 20);
   const dir = new THREE.Vector3(...(stage.dataset.view || '-1,0.6,1.4').split(',').map(Number)).normalize();
+  if (glow && glow.bloom) {
+    const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+      import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+      import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+    // the glow is drawn over the panel colour, so the scene gets that colour as its background
+    scene.background = new THREE.Color(getComputedStyle(stage.closest('.m3d-box') || stage).backgroundColor);
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(256, 256), 0, glow.bloom.radius ?? 0.4, glow.bloom.threshold ?? 1);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+  }
   // distance at which the whole movement stays in frame from every angle of the slow turn
   const SWAY = THREE.MathUtils.degToRad(32);   // the camera swings gently left and right instead of turning all the way round
   const corners = [];
@@ -138,6 +204,7 @@ async function start(stage, status) {
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;
     renderer.setSize(w, h, false);
+    if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     dist = fit();
@@ -146,6 +213,42 @@ async function start(stage, status) {
   new ResizeObserver(resize).observe(stage);
   let t0 = performance.now(), paused = 0, pausedAt = 0;
   resize();
+
+  // optional anim.press: [loop time up, loop time all the way down]. A bar on the right lets the visitor press the
+  // model down and let it up by hand (the lamp: down = locked and lit); once used, it takes over from the loop.
+  let manual = null;
+  if (anim.press) {
+    if (!document.getElementById('m3d-press-css')) {
+      const css = document.createElement('style');
+      css.id = 'm3d-press-css';
+      css.textContent = `.m3d-press{position:absolute;top:8px;bottom:8px;right:0;width:56px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ochre-text);user-select:none}
+.m3d-press .tr{position:relative;flex:1;width:44px;cursor:pointer;touch-action:none}
+.m3d-press .tr::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;transform:translateX(-50%);background:currentColor;opacity:.35;border-radius:2px}
+.m3d-press .th{position:absolute;left:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.m3d-press .tr:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}`;
+      document.head.appendChild(css);
+    }
+    // a vertical bar on the right: drag the knob down to press the lamp (locked and lit at the bottom), up to let it go
+    const wrap = document.createElement('div');
+    wrap.className = 'm3d-press';
+    wrap.innerHTML = `<span>${EN ? 'Up' : 'למעלה'}</span><div class="tr" tabindex="0" role="slider" aria-orientation="vertical"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${EN ? 'Press the lamp down and let it up' : 'הורדה והרמה של גוף התאורה'}"><div class="th"></div></div><span>${EN ? 'Down' : 'למטה'}</span>`;
+    stage.appendChild(wrap);
+    const tr = wrap.querySelector('.tr'), th = wrap.querySelector('.th');
+    const set = v => { manual = Math.max(0, Math.min(1, v)); th.style.top = manual * 100 + '%'; tr.setAttribute('aria-valuenow', Math.round(manual * 100)); };
+    th.style.top = '0%';
+    const fromY = e => { const r = tr.getBoundingClientRect(); set((e.clientY - r.top) / r.height); };
+    let dragging = null;
+    tr.addEventListener('pointerdown', e => { dragging = e.pointerId; tr.setPointerCapture(e.pointerId); fromY(e); e.preventDefault(); });
+    tr.addEventListener('pointermove', e => { if (dragging === e.pointerId) fromY(e); });
+    const stop = e => { if (dragging === e.pointerId) dragging = null; };
+    tr.addEventListener('pointerup', stop); tr.addEventListener('pointercancel', stop);
+    tr.addEventListener('keydown', e => {
+      const k = { ArrowDown: 0.1, ArrowRight: 0.1, ArrowUp: -0.1, ArrowLeft: -0.1, End: 1, Home: -1, PageDown: 1, PageUp: -1 }[e.key];
+      if (k == null) return;
+      e.preventDefault(); set((manual ?? 0) + k);
+    });
+  }
 
   pose(0);
   status.hidden = true;
@@ -160,11 +263,12 @@ async function start(stage, status) {
   renderer.setAnimationLoop(now => {
     if (!visible) return;
     const el = now - t0 - paused;
+    if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
     if (!reduce) {
-      pose(el / anim.dur);
+      if (manual === null) pose(el / anim.dur);
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
     }
     if (touched) place(yaw, pitch);
-    renderer.render(scene, camera);
+    if (composer) composer.render(); else renderer.render(scene, camera);
   });
 }
