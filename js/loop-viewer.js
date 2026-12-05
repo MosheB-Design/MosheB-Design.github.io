@@ -214,6 +214,42 @@ async function start(stage, status) {
   let t0 = performance.now(), paused = 0, pausedAt = 0;
   resize();
 
+  // optional anim.press: [loop time up, loop time all the way down]. A bar on the right lets the visitor press the
+  // model down and let it up by hand (the lamp: down = locked and lit); once used, it takes over from the loop.
+  let manual = null;
+  if (anim.press) {
+    if (!document.getElementById('m3d-press-css')) {
+      const css = document.createElement('style');
+      css.id = 'm3d-press-css';
+      css.textContent = `.m3d-press{position:absolute;top:8px;bottom:8px;right:0;width:56px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ochre-text);user-select:none}
+.m3d-press .tr{position:relative;flex:1;width:44px;cursor:pointer;touch-action:none}
+.m3d-press .tr::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;transform:translateX(-50%);background:currentColor;opacity:.35;border-radius:2px}
+.m3d-press .th{position:absolute;left:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
+.m3d-press .tr:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}`;
+      document.head.appendChild(css);
+    }
+    // a vertical bar on the right: drag the knob down to press the lamp (locked and lit at the bottom), up to let it go
+    const wrap = document.createElement('div');
+    wrap.className = 'm3d-press';
+    wrap.innerHTML = `<span>${EN ? 'Up' : 'למעלה'}</span><div class="tr" tabindex="0" role="slider" aria-orientation="vertical"
+      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${EN ? 'Press the lamp down and let it up' : 'הורדה והרמה של גוף התאורה'}"><div class="th"></div></div><span>${EN ? 'Down' : 'למטה'}</span>`;
+    stage.appendChild(wrap);
+    const tr = wrap.querySelector('.tr'), th = wrap.querySelector('.th');
+    const set = v => { manual = Math.max(0, Math.min(1, v)); th.style.top = manual * 100 + '%'; tr.setAttribute('aria-valuenow', Math.round(manual * 100)); };
+    th.style.top = '0%';
+    const fromY = e => { const r = tr.getBoundingClientRect(); set((e.clientY - r.top) / r.height); };
+    let dragging = null;
+    tr.addEventListener('pointerdown', e => { dragging = e.pointerId; tr.setPointerCapture(e.pointerId); fromY(e); e.preventDefault(); });
+    tr.addEventListener('pointermove', e => { if (dragging === e.pointerId) fromY(e); });
+    const stop = e => { if (dragging === e.pointerId) dragging = null; };
+    tr.addEventListener('pointerup', stop); tr.addEventListener('pointercancel', stop);
+    tr.addEventListener('keydown', e => {
+      const k = { ArrowDown: 0.1, ArrowRight: 0.1, ArrowUp: -0.1, ArrowLeft: -0.1, End: 1, Home: -1, PageDown: 1, PageUp: -1 }[e.key];
+      if (k == null) return;
+      e.preventDefault(); set((manual ?? 0) + k);
+    });
+  }
+
   pose(0);
   status.hidden = true;
   let visible = true;
@@ -227,8 +263,9 @@ async function start(stage, status) {
   renderer.setAnimationLoop(now => {
     if (!visible) return;
     const el = now - t0 - paused;
+    if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
     if (!reduce) {
-      pose(el / anim.dur);
+      if (manual === null) pose(el / anim.dur);
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
     }
     if (touched) place(yaw, pitch);

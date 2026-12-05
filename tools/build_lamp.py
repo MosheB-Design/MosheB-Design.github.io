@@ -78,6 +78,7 @@ lights = [[_c[0], 0.088, _c[1]]] + [[_c[0] + 0.62 * _r * np.cos(a), 0.088, _c[1]
 lights = np.round(lights, 4).tolist()
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
+           'press': [round(1.2 / 6.0, 4), round(2.1 / 6.0, 4)],   # loop times: up / all the way down (for the bar on the page)
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
            'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.08, 'dist': 0.045, 'bloom': {'strength': 0.3, 'radius': 0.1, 'threshold': 1.0}, 'light': lights, 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
