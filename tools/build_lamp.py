@@ -54,6 +54,7 @@ for i in range(N):
         p = c - np.array([0, d, 0]) if k == 2 else c
         anim[k]['p'].append(np.round(p, 5).tolist()); anim[k]['q'].append(I)
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
-json.dump({'loop': True, 'dur': DUR, 'color': '#2a2a2c', 'colors': {}, 'parts': anim},
+json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
+           'look': {'crease': 35, 'roughness': 0.5, 'clearcoat': 0.3, 'clearcoatRoughness': 0.35, 'env': 0.9}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
 print('lamp', [len(F) for _, F in parts], 'tris')

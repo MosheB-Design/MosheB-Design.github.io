@@ -53,14 +53,31 @@ async function start(stage, status) {
   rim.position.set(2, 1, -2);
   scene.add(rim);
 
+  // optional anim.look: a real material instead of the plain CAD look – smooth normals that keep sharp edges,
+  // a physical material and soft studio reflections. { crease, roughness, metalness, clearcoat, clearcoatRoughness, env }
+  const look = anim.look;
+  let creased = null;
+  if (look) {
+    creased = (await import('three/addons/utils/BufferGeometryUtils.js')).toCreasedNormals;
+    if (look.env) {
+      const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
+      const pm = new THREE.PMREMGenerator(renderer);
+      scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+      pm.dispose();
+    }
+  }
   const mats = {};
-  const matFor = c => mats[c] || (mats[c] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: true }));
+  const matFor = c => mats[c] || (mats[c] = look
+    ? new THREE.MeshPhysicalMaterial({ color: c, roughness: look.roughness ?? 0.5, metalness: look.metalness ?? 0,
+        clearcoat: look.clearcoat ?? 0, clearcoatRoughness: look.clearcoatRoughness ?? 0.4, envMapIntensity: look.env ?? 1 })
+    : new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0, flatShading: true }));
   const byName = Object.fromEntries(anim.parts.map(a => [a.n, a]));
   const parts = [];
   gltf.scene.traverse(o => {
     if (!o.isMesh || !byName[o.name]) return;
     o.geometry.deleteAttribute('color');
-    o.geometry.computeVertexNormals();
+    if (look) o.geometry = creased(o.geometry, THREE.MathUtils.degToRad(look.crease ?? 35));
+    else o.geometry.computeVertexNormals();
     o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color);
     const a = byName[o.name];
     parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)) });
