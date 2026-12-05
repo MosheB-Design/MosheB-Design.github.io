@@ -18,7 +18,7 @@ W, D, H, T = 190 * MM, 185 * MM, 100 * MM, 3 * MM
 LIP = 20 * MM                    # front lip of the body
 FP = H                           # lid front panel: reaches all the way down
 TAB, TABW = 15 * MM, 60 * MM     # locking tab
-DUR = 13000
+DUR = 15500
 
 def slab(x0, x1, y0, y1, z0, z1):
     b = trimesh.creation.box(extents=[x1 - x0, y1 - y0, z1 - z0])
@@ -83,30 +83,43 @@ def timeline(t, segs):
 
 OPEN = np.radians(-115)
 A_DOWN = np.radians(-270)
-def _end(a, b):
+FOLD = np.radians(-25)                        # the tab is creased a little toward the box: it goes into the slot almost upright and hooks
+def _end(a, b, f=FOLD):
     Rl = rx(a); Rf = Rl * rx(b); pf = Rl.apply(FRONT_H) + HINGE
-    return Rf.apply([0, 0, FP]) + pf, Rf.apply([0, 0, 1])
+    return Rf.apply([0, 0, FP]) + pf, (Rf * rx(f)).apply([0, 0, 1])
 from scipy.optimize import fsolve
 _S = _end(A_DOWN, B_STAND)[0]
-U_IN = TAB + 3 * MM                           # the tab starts this far out of the slot, lined up with it
-_us = np.linspace(0, U_IN, 25); _ab = []; _g = [A_DOWN, B_STAND]
+# push in: the tab goes through the slot along its own axis, from its tip at the slot (u = TAB) to all the way in (u = 0)
+_us = np.linspace(0, TAB, 25); _ab = []; _g = [A_DOWN, B_STAND]
 for u in _us:
     _g = fsolve(lambda x: (_end(*x)[0] + u * _end(*x)[1] - _S)[1:], _g, xtol=1e-12); _ab.append(_g)
 _ab = np.array(_ab)
 def insert_pose(u): return np.interp(u, _us, _ab[:, 0]), np.interp(u, _us, _ab[:, 1])
-K_LINE = 2.55                                 # panel folded in and lined up | pushed in                       # opened as packaging (top and front up together)
+# before that: the creased tab is pressed against the outside of the bottom and slides along it to the slot
+def _tip(a, b, f=FOLD):
+    Rl = rx(a); Rf = Rl * rx(b); pf = Rl.apply(FRONT_H) + HINGE; Rt = Rf * rx(f); pt = Rf.apply([0, 0, FP]) + pf
+    return max((Rt.apply([0, y, TAB]) + pt for y in (-T, 0)), key=lambda p: p[1])
+SLIDE = 30 * MM
+_ss = np.linspace(0, SLIDE, 25); _sb = []; _g = list(insert_pose(TAB))
+for sv in _ss:
+    _g = fsolve(lambda x: (_tip(*x) - np.array([0, 0, _S[2] + sv]))[1:], _g, xtol=1e-12); _sb.append(_g)
+_sb = np.array(_sb)
+def slide_pose(sv): return np.interp(sv, _ss, _sb[:, 0]), np.interp(sv, _ss, _sb[:, 1])
+K1, K2 = 2.45, 2.72                           # panel folded in, tab on the bottom | slid to the slot | pushed in
 def frames(t):
     # 0 closed | 1 open as a box | hold | 2 lid down the back | 3 front panel folds in, tab in the slot | 4 box tips
-    s = [(0.8, 0), (1.4, 1), (1.0, 1), (1.8, 2), (1.2, 3), (1.3, 4), (2.2, 4), (1.3, 3), (1.2, 2), (1.8, 1), (0.6, 1), (1.4, 0)]
+    s = [(0.8, 0), (1.4, 1), (1.0, 1), (1.8, 2), (2.4, 3), (1.3, 4), (2.2, 4), (1.3, 3), (2.0, 2), (1.8, 1), (0.6, 1), (1.4, 0)]
     k = timeline(t, s)
     a = OPEN * np.clip(k, 0, 1) + (np.radians(-270) - OPEN) * np.clip(k - 1, 0, 1)
     b = np.pi / 2 * (1 - np.clip(k, 0, 1)) + B_STAND * np.clip(k - 2, 0, 1)
-    if 2 < k < 3:                             # the front panel goes under the box and its tab into the slot
-        a_u, b_u = insert_pose(U_IN)
-        if k < K_LINE:
-            f = ease((k - 2) / (K_LINE - 2)); a = A_DOWN + (a_u - A_DOWN) * f; b = b_u * f
+    fold = FOLD * ease((k - 2) / (K1 - 2)) if k > 2 else 0.0   # the tab is creased while the panel comes in
+    if 2 < k < 3:                             # the front panel goes under the box, the tab slides along the bottom and into the slot
+        if k < K1:
+            a_s, b_s = slide_pose(SLIDE); f = ease((k - 2) / (K1 - 2)); a = A_DOWN + (a_s - A_DOWN) * f; b = b_s * f
+        elif k < K2:
+            a, b = slide_pose(SLIDE * (1 - ease((k - K1) / (K2 - K1))))
         else:
-            a, b = insert_pose(U_IN * (1 - (k - K_LINE) / (3 - K_LINE)))
+            a, b = insert_pose(TAB * (1 - (k - K2) / (3 - K2)))
     tip = PHI * np.clip(k - 3, 0, 1)
     front_pt = np.array([0, 0, D])
     Rb = rx(tip); pb = front_pt - Rb.apply(front_pt)
@@ -116,7 +129,7 @@ def frames(t):
     # the open lid, and pointing away from the box on the leg, which turns the hanging lid into a stiff channel
     Rel = Rl; pel = Rl.apply(EAR_HL) + pl
     Rer = Rl; per = Rl.apply(EAR_HR) + pl
-    Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1))); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
+    Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1)) + fold); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
     return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt)]
