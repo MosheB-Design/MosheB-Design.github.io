@@ -1,6 +1,9 @@
 """Build models/lamp-hand.glb (two gloved hands with sleeves) from the pose in lamp_hand_fit.py and print the 'hands'
-entry for lamp-anim.json:
-  FLIP=1 ROT=25 SEG1=0.45 FA_F=0.05 FA_Y=0.25 python3 tools/lamp_hand_export.py lamp_hand_fit     '[0.104, -0.033, -4.763, 74.439, -0.001, 6.97, 70.039, 27.655, -16.099]' models/lamp-hand.glb"""
+entry for lamp-anim.json. The pose on the page:
+  ROT=20 FA_OUT=1 SEG1=0.5 FA_F=0.1 FA_Y=0.25 python3 tools/lamp_hand_export.py lamp_hand_fit \
+    '[0.052, -0.125, 0.438, 76.74, 31.284, 45.784, 55.455, 60.471, -2.241]' models/lamp-hand.glb
+FA_OUT: the forearms go out to the sides (FA_F toward the viewer, FA_Y up); ROT: degrees round toward the back;
+FLIP: mirror the pose front to back."""
 import sys, json, importlib, os, numpy as np, trimesh
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_lamp_hand as B, hand_pose
@@ -21,10 +24,10 @@ sleeve = B.grid_mesh(sl, np.minimum(S0, e) - 0.05, np.maximum(S0, e) + 0.05, 0.0
 trimesh.smoothing.filter_taubin(sleeve, lamb=0.5, nu=-0.53, iterations=20)
 sleeve = sleeve.simplify_quadric_decimation(face_count=3000)
 if sleeve.volume < 0: sleeve.invert()
-if os.environ.get('FLIP'):
+if os.environ.get('FLIP') or os.environ.get('FA_OUT'):
     cc = np.array([B.C[0], 0, B.C[1]])
-    fb = lambda P: P - 2 * np.outer((P - cc) @ B.F, B.F)
-    glove = trimesh.Trimesh(fb(glove.vertices), glove.faces[:, ::-1], process=False)
+    fb = (lambda P: P - 2 * np.outer((P - cc) @ B.F, B.F)) if os.environ.get('FLIP') else (lambda P: P)
+    if os.environ.get('FLIP'): glove = trimesh.Trimesh(fb(glove.vertices), glove.faces[:, ::-1], process=False)
     S0 = fb(S0[None])[0]; S1 = S0 + (fb(S1[None])[0] - S0) * float(os.environ.get('SEG1', 1.0))
     _h = np.array([ER[0], 0, ER[2]]); _h /= np.linalg.norm(_h)
     FA = B.unit(_h + B.F * float(os.environ.get('FA_F', 0.35)) + B.Y * float(os.environ.get('FA_Y', 0.15)))

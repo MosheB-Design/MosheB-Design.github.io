@@ -79,8 +79,8 @@ lights = np.round(lights, 4).tolist()
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'press': [round(1.2 / 6.0, 4), round(2.1 / 6.0, 4)],   # loop times: up / all the way down (for the press button on the page)
-           # two gloved open hands against the sides (tools/lamp_hand_export.py makes them; copy 'src' and 'away' from what it prints)
-           'hands': {'src': 'lamp-hand.glb', 'part': 'lamp2', 'away': {"r": [0.8531, 0.2393, -0.4636], "l": [-0.9375, 0.2393, 0.2527]}},
+           # two gloved hands holding the top edge from the sides (tools/lamp_hand_export.py makes them; copy 'src' and 'away' from what it prints)
+           'hands': {'src': 'lamp-hand.glb', 'part': 'lamp2', 'away': {"r": [0.8937, 0.2364, -0.3813], "l": [-0.9101, 0.2364, 0.3402]}},
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
            'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.08, 'dist': 0.045, 'bloom': {'strength': 0.3, 'radius': 0.1, 'threshold': 1.0}, 'light': lights, 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
