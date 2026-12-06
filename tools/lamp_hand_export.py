@@ -1,7 +1,7 @@
-"""Build models/lamp-hand.glb (two gloved hands with sleeves) from the pose in lamp_hand_fit.py and print the 'hands'
+"""Build models/lamp-hand.glb (two gloved hands with sleeves) from a pose module (lamp_hand_flat.py: palm down, as in the plate photo) and print the 'hands'
 entry for lamp-anim.json. The pose on the page:
-  ROT=20 FA_OUT=1 SEG1=0.5 FA_F=0.1 FA_Y=0.25 python3 tools/lamp_hand_export.py lamp_hand_fit \
-    '[0.052, -0.125, 0.438, 76.74, 31.284, 45.784, 55.455, 60.471, -2.241]' models/lamp-hand.glb
+  cd tools; ROT=25 FA_OUT=1 SEG1=0.5 FA_F=0.05 FA_Y=0.2 python3 lamp_hand_export.py lamp_hand_flat \
+    '[59.9619, 46.0281, 0.0238, -0.6847, 0.0635, 0.0381, 15.4744, 17.8291, 95.1063, 24.6504, 13.2521]' ../models/lamp-hand.glb
 FA_OUT: the forearms go out to the sides (FA_F toward the viewer, FA_Y up); ROT: degrees round toward the back;
 FLIP: mirror the pose front to back."""
 import sys, json, importlib, os, numpy as np, trimesh
