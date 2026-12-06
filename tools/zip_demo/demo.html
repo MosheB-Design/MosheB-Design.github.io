@@ -1,0 +1,576 @@
+<!DOCTYPE html><html><body style="margin:0;background:#ece6e1"><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+const Wd = 960, Ht = 540;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+r.setSize(Wd, Ht); r.outputColorSpace = THREE.SRGBColorSpace; document.body.appendChild(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color(0xece6e1);
+const pm = new THREE.PMREMGenerator(r); s.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+s.add(new THREE.HemisphereLight(0xffffff, 0x8a7d74, 1.4));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(-1.2, 2.5, 2.2); s.add(key);
+const rim = new THREE.DirectionalLight(0xffffff, 0.9); rim.position.set(2, 1.5, -1.5); s.add(rim);
+const cam = new THREE.PerspectiveCamera(30, Wd / Ht, 0.01, 20);
+
+const M = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, envMapIntensity: 0.5, ...o });
+const JACKET = M(0x262b3a, { roughness: 0.95 }), JFRONT = M(0x2a3040, { roughness: 0.95, side: THREE.DoubleSide }), SHIRT = M(0xd9d2c4), PANTS = M(0x2b2b2e), SKIN = M(0x7d776f, { roughness: 0.95 });
+const STEEL = M(0xc9ccd1, { metalness: 0.9, roughness: 0.3, envMapIntensity: 1 });
+
+// ---------- body (stylised mannequin) ----------
+function limb(rad, mat) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(rad, 1, 6, 16), mat); s.add(m); return m; }
+function setLimb(m, a, b, rad) {
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  m.position.copy(a).addScaledVector(d, 0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  m.scale.set(1, Math.max(0.01, L) , 1);   // capsule length 1 scaled; ends rounded by radius (approx.)
+}
+const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, 0.30, 8, 24), JACKET); torso.scale.set(1, 1, 0.62); torso.position.set(0, 1.17, 0); s.add(torso);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.095, 32, 20), SKIN); head.scale.set(1, 1.15, 1); head.position.set(0, 1.635, 0); s.add(head);
+const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.12, 20), SKIN); neck.position.set(0, 1.525, 0); s.add(neck);
+const pelvis = new THREE.Mesh(new THREE.CapsuleGeometry(0.15, 0.1, 6, 20), PANTS); pelvis.scale.set(1, 1, 0.6); pelvis.position.set(0, 0.9, 0); s.add(pelvis);
+for (const x of [-0.085, 0.085]) { const l = limb(0.068, PANTS); setLimb(l, new THREE.Vector3(x, 0.86, 0), new THREE.Vector3(x * 1.05, 0.12, 0.01), 0.068); }
+const floor = new THREE.Mesh(new THREE.CircleGeometry(1.2, 64), M(0xd3cac1)); floor.rotation.x = -Math.PI / 2; floor.position.y = 0.04; s.add(floor);
+// arms: the left one hangs; the right one reaches (two-bone IK)
+const SL = new THREE.Vector3(0.2, 1.42, 0), SR = new THREE.Vector3(-0.2, 1.42, 0), L1 = 0.30, L2 = 0.28;
+
+const ru = limb(0.05, JACKET), rf = limb(0.045, JACKET);
+// shoulders: one rounded bar across from arm to arm, so the shoulder line is continuous and each arm comes out of a
+// rounded shoulder, not from a step at the side of the chest
+const shoulders = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.12 - SR.x, 8, 24), JACKET);
+shoulders.rotation.z = Math.PI / 2; shoulders.scale.set(1, 1, 0.78); shoulders.position.set((0.12 + SR.x) / 2, SL.y - 0.012, 0); s.add(shoulders);
+// (he has no left arm: the device is made for one-handed use; the shoulder ends rounded)
+// the one hand: wrist at the group origin, palm and fingers along +y, palm facing -z, back of the hand +z, thumb on the -x side.
+// Fingers have three joints each (curl rotates toward the palm); the thumb has a base that swings it across the palm
+// (opposition) and two flexing joints.
+const hand = new THREE.Group(); s.add(hand);
+const palm = new THREE.Mesh(new RoundedBoxGeometry(0.072, 0.086, 0.026, 5, 0.0125), SKIN); palm.position.set(0, 0.046, 0); hand.add(palm);
+const wristM = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.03, 20), SKIN); wristM.scale.set(1, 1, 0.62); hand.add(wristM);
+const seg = (r, len) => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 3, 10), SKIN); m.position.y = len / 2 + r * 0.6; return m; };
+const fingers = [];        // each: [j1, j2, j3]
+[[-0.0265, 0.074, 0.0088], [-0.009, 0.082, 0.0086], [0.009, 0.078, 0.0083], [0.0262, 0.062, 0.0075]].forEach(([x, L, r], i) => {
+  const lens = [L * 0.44, L * 0.31, L * 0.25], js = []; let parent = hand, y = 0.086;
+  lens.forEach((l, k) => { const j = new THREE.Group(); j.position.set(k ? 0 : x, k ? lens[k - 1] + r * 0.2 : y, 0); parent.add(j); j.add(seg(r * (1 - 0.08 * k), l - r)); js.push(j); parent = j; });
+  js[0].rotation.z = (i - 1.5) * -0.04; fingers.push(js);
+});
+const thB = new THREE.Group(); thB.position.set(-0.031, 0.018, -0.004); thB.rotation.z = 0.75; hand.add(thB);   // spread out to the side
+const thO = new THREE.Group(); thB.add(thO);                                                                    // opposition: toward the palm
+const th1 = new THREE.Group(); thO.add(th1); th1.add(seg(0.0115, 0.034));
+const th2 = new THREE.Group(); th2.position.y = 0.043; th1.add(th2); th2.add(seg(0.0102, 0.024));
+const th3 = new THREE.Group(); th3.position.y = 0.031; th2.add(th3); th3.add(seg(0.0094, 0.018));
+function poseFingers(c, spread = 0) { fingers.forEach((js, i) => { const ci = Array.isArray(c) ? c[i] : c; js[0].rotation.x = -ci * 0.95; js[1].rotation.x = -ci * 1.15; js[2].rotation.x = -ci * 0.75; }); }
+function poseThumb(o, f) { thO.rotation.x = -o * 0.9; thO.rotation.y = -o * 0.35; th2.rotation.z = -f * 0.6; th3.rotation.z = -f * 0.7; th2.rotation.x = -f * 0.25; }
+const HANDLEN = 0.125;           // wrist to the grip point between thumb and fingers
+function ik(S, H) {
+  const d = new THREE.Vector3().subVectors(H, S); let D = Math.min(d.length(), L1 + L2 - 1e-4); const n = d.clone().normalize();
+  const a = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const pole = new THREE.Vector3(-1, -0.5, 0.35); const p = pole.sub(n.clone().multiplyScalar(pole.dot(n))).normalize();
+  return S.clone().addScaledVector(n, a).addScaledVector(p, h);
+}
+
+function ikPole(S, W, pole) {
+  const d = new THREE.Vector3().subVectors(W, S); const D = Math.min(d.length(), L1 + L2 - 1e-4); const n = d.clone().normalize();
+  const a = (L1 * L1 - L2 * L2 + D * D) / (2 * D), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  const p = pole.clone().sub(n.clone().multiplyScalar(pole.dot(n))).normalize();
+  return S.clone().addScaledVector(n, a).addScaledVector(p, h);
+}
+// how deep a point (of a limb of radius r) is inside the body and the coat over it (an elliptic column, chest to hips)
+function bodyDepth(p, r) {
+  if (p.y < 0.80 || p.y > 1.47) return 0;
+  const ax = 0.16 + r, az = 0.11 + r, q = (p.x / ax) ** 2 + (p.z / az) ** 2;   // narrower at the waist
+  return q < 1 ? (1 - Math.sqrt(q)) * az : 0;
+}
+function coatDepth(p, r) {     // the coat's front panels hang from the chest to the hem: an arm can't go through them
+  if (p.y < HEMY - r || p.y > TOPY || Math.abs(p.x) > 0.115 || p.z < 0.03) return 0;   // (the coat rounds off to the sides beyond this)
+  return Math.max(0, PZ + 0.6 * r - p.z);
+}
+function limbDepth(A, B, r) {     // (the cuff, the last bit of the forearm, may lie against the coat: cloth on cloth)
+  let s = 0; for (let i = 1; i <= 8; i++) { const p = A.clone().lerp(B, i / 8); if (p.distanceTo(SR) > 0.09) s += Math.max(bodyDepth(p, r), r === 0.045 && i >= 7 ? 0 : coatDepth(p, r)); } return s;
+}
+const POLE0 = new THREE.Vector3(-1, -0.6, 0.3).normalize(); let prevPoleAng = 0;
+let WRIST_MAX = THREE.MathUtils.degToRad(50);
+// the arm for a grip point H and a wished-for hand direction: the elbow is placed where the arm stays clear of the body
+// (searching around the shoulder-wrist line, close to the natural elbow-down-and-out), the wrist bends at most 50 deg
+// and the arm never stretches beyond its length
+function solveArm(Hv, yWant) {
+  let yAx = yWant.clone().normalize(), wrist, E, ang = prevPoleAng;
+  for (let it = 0; it < 4; it++) {
+    wrist = Hv.clone().addScaledVector(yAx, -HANDLEN);
+    const reach = wrist.clone().sub(SR); if (reach.length() > L1 + L2 - 0.003) wrist = SR.clone().addScaledVector(reach.normalize(), L1 + L2 - 0.003);
+    const n = wrist.clone().sub(SR).normalize(); let best = 1e9;
+    for (let k = -32; k <= 32; k++) {
+      const a = k * Math.PI / 64, pole = POLE0.clone().applyAxisAngle(n, a), e = ikPole(SR, wrist, pole);
+      const c = 300 * (limbDepth(SR, e, 0.05) + limbDepth(e, wrist, 0.045)) + 0.25 * Math.abs(a) + 4 * Math.abs(a - prevPoleAng);
+      if (c < best) { best = c; E = e; ang = a; }
+    }
+    const f = wrist.clone().sub(E).normalize(), th = f.angleTo(yAx);
+    if (th > WRIST_MAX) { const ax = new THREE.Vector3().crossVectors(f, yAx).normalize(); yAx = f.clone().applyAxisAngle(ax, WRIST_MAX); }
+  }
+  prevPoleAng = ang;
+  return { wrist, E, yAx };
+}
+
+// ---------- jacket fronts with the zipper ----------
+const HEMY = 0.92, TOPY = 1.43, PZ = 0.115, OUT = 0.168;
+const st = { eA0: -0.06, eB0: 0.06, ys: HEMY - 0.01, liftA: 0 };     // hem positions of the two zipper edges, slider height
+function edges(y) {
+  const w = Math.pow((TOPY - y) / (TOPY - HEMY), 1.5);
+  let a = -0.035 + (st.eA0 + 0.035) * w, b = 0.035 + (st.eB0 - 0.035) * w;
+  const c = (a + b) / 2, z = Math.min(1, Math.max(0, (st.ys - y) / 0.05 + 1)) ;   // zipped below the slider
+  const k = st.ys <= HEMY ? 0 : Math.min(1, Math.max(0, (st.ys - y) / 0.04));
+  a = a + (c - 0.0035 - a) * k; b = b + (c + 0.0035 - b) * k;
+  return [a, b];
+}
+function stripe() {
+  const cv = document.createElement('canvas'); cv.width = 4; cv.height = 8; const g = cv.getContext('2d');
+  g.fillStyle = '#4a4e57'; g.fillRect(0, 0, 4, 8); g.fillStyle = '#c9ccd1'; g.fillRect(0, 0, 4, 4);
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const NX = 10, NY = 40;
+function sheet(mat) { const g = new THREE.PlaneGeometry(1, 1, NX, NY); const m = new THREE.Mesh(g, mat); s.add(m); return m; }
+const pA = sheet(JFRONT), pB = sheet(JFRONT), shirt = new THREE.Mesh(new THREE.PlaneGeometry(0.2, TOPY - HEMY + 0.02), SHIRT);
+shirt.position.set(0, (TOPY + HEMY) / 2 - 0.01, PZ - 0.012); s.add(shirt);
+const tex = stripe(); tex.repeat.set(1, (TOPY - HEMY) / 0.0042);
+const zA = sheet(M(0xffffff, { map: tex, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide })), zB = sheet(M(0xffffff, { map: tex, metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
+function shape(mesh, f, z) {   // f(y, u) -> x
+  const p = mesh.geometry.attributes.position;
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const idx = j * (NX + 1) + i, y = TOPY - (TOPY - HEMY) * j / NY, u = i / NX;
+    p.setXYZ(idx, f(y, u), y, z);
+  }
+  p.needsUpdate = true; mesh.geometry.computeVertexNormals();
+}
+const slider = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.022, 0.009), STEEL); s.add(slider);
+const pull = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.026, 0.002), STEEL); s.add(pull);
+const pin = new THREE.Mesh(new THREE.BoxGeometry(0.005, 0.014, 0.004), STEEL); s.add(pin);
+const outAt = y => OUT - 0.05 * Math.pow(Math.max(0, (y - 1.30) / (TOPY - 1.30)), 2);   // the shoulder line slopes in
+function shapeC(mesh, f) {     // a coat panel: flat over the front, wrapping back round the side of the body
+  const p = mesh.geometry.attributes.position;
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const idx = j * (NX + 1) + i, y = TOPY - (TOPY - HEMY) * j / NY, x = f(y, i / NX), e = Math.max(0, Math.abs(x) - 0.112);
+    p.setXYZ(idx, x, y, PZ - 16 * e * e);
+  }
+  p.needsUpdate = true; mesh.geometry.computeVertexNormals();
+}
+function liftAt(x, y) {     // side A's bottom corner by the zipper raised by st.liftA, the cloth easing off around it
+  if (!st.liftA) return 0; const o = outAt(y), w = Math.min(1, Math.max(0, (x + o) / (edges(y)[0] + o)));
+  return st.liftA * w * w * Math.pow(Math.max(0, 1 - (y - HEMY) / 0.2), 2);
+}
+function liftA(mesh) { if (!st.liftA) return; const p = mesh.geometry.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + liftAt(p.getX(i), p.getY(i))); p.needsUpdate = true; mesh.geometry.computeVertexNormals(); }
+function drawJacket() {
+  shapeC(pA, (y, u) => -outAt(y) + (edges(y)[0] + outAt(y)) * u);
+  shapeC(pB, (y, u) => outAt(y) + (edges(y)[1] - outAt(y)) * u);
+  liftA(pA);
+  shape(zA, (y, u) => edges(y)[0] - 0.0035 * (1 - u), PZ + 0.001);
+  shape(zB, (y, u) => edges(y)[1] + 0.0035 * (1 - u), PZ + 0.001);
+  liftA(zA);
+  const ys = Math.max(st.ys, HEMY + 0.008), [a, b] = edges(ys), x = st.ys > HEMY ? (a + b) / 2 : b + 0.001;   // slider and box on the wearer's left, pin on the right (as sold in Israel and Europe)
+  slider.position.set(x, ys, PZ + 0.005); const th = st.pullTilt || 0;      // the pull swings out from the coat when it is pinched
+  pull.rotation.x = -th; pull.position.set(x, ys - 0.007 - 0.013 * Math.cos(th), PZ + 0.01 + 0.013 * Math.sin(th));
+  pin.position.set(edges(HEMY)[0] + 0.001, HEMY + 0.006 + st.liftA, PZ + 0.003);
+}
+
+// ---------- the device ----------
+const dev = await (await fetch('dev.json')).json(); dev.open = 0.5;   // the lever pressed all the way
+const gl = await new GLTFLoader().loadAsync('dev.glb');
+const G = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+const TEAL = 0x2f8f8e;
+const mk = c => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.62, envMapIntensity: 0.45 });
+function unit() { const g = new THREE.Group(); g.quaternion.copy(G); s.add(g); const lev = new THREE.Group(); lev.position.set(...dev.piv); g.add(lev); return { g, lev }; }
+const big = unit(), small = unit(), reel = new THREE.Group(); reel.position.set(...dev.reel); big.g.add(reel);
+const kind = Object.fromEntries(dev.parts);
+const found = []; gl.scene.traverse(o => { if (o.isMesh && kind[o.name]) found.push(o); });
+found.forEach(o => {
+  o.geometry.deleteAttribute('color'); o.geometry = toCreasedNormals(o.geometry, 0.5);
+  const n = o.name, k = kind[n];
+  let mat = mk(TEAL);
+  if (/screw|spring|axle/.test(n)) mat = STEEL;
+  if (n === 'drum') mat = mk(0x1c1c1e); if (n === 'marks') mat = mk(0xe8e8e8);
+  if (/housing/.test(n)) { mat = mk(TEAL); mat.transparent = true; mat.opacity = 0.35; mat.depthWrite = false; o.renderOrder = 1; }
+  o.material = mat; o.position.set(0, 0, 0); o.quaternion.identity();
+  if (k === 'big' ) big.g.add(o);
+  else if (k === 'small') small.g.add(o);
+  else if (k === 'reel') { o.position.set(-dev.reel[0], -dev.reel[1], -dev.reel[2]); reel.add(o); }
+  else if (k === 'big_lever' || k === 'big_spring') { o.position.set(-dev.piv[0], -dev.piv[1], -dev.piv[2]); big.lev.add(o); }
+  else { o.position.set(-dev.piv[0], -dev.piv[1], -dev.piv[2]); small.lev.add(o); }
+});
+// each unit's extent in its own frame, to keep the hand from going into it
+const BOXL = new Map();
+for (const u of [big, small]) {
+  const q0 = u.g.quaternion.clone(), p0 = u.g.position.clone(); u.g.quaternion.identity(); u.g.position.set(0, 0, 0); u.g.updateMatrixWorld(true);
+  BOXL.set(u, new THREE.Box3().setFromObject(u.g).expandByScalar(-0.0004)); u.g.quaternion.copy(q0); u.g.position.copy(p0);
+}
+const handMeshes = []; hand.traverse(o => { if (o.isMesh) handMeshes.push(o); });
+const _v = new THREE.Vector3(), _inv = new THREE.Matrix4();
+function meshesInside(ms) {
+  for (const u of [big, small]) {
+    u.g.updateMatrixWorld(true); _inv.copy(u.g.matrixWorld).invert(); const b = BOXL.get(u);
+    for (const m of ms) { m.updateMatrixWorld(true); const P = m.geometry.attributes.position;
+      for (let i = 0; i < P.count; i += 2) { _v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(_inv); if (b.containsPoint(_v)) return true; } }
+  }
+  return false;
+}
+const chainMeshes = js => { const a = []; js.forEach(j => j.children.forEach(c => { if (c.isMesh) a.push(c); })); return a; };
+function closeToContact(want, wantT, noThumb) {     // each finger, then the thumb, curls toward its target and stops at first touch
+  fingers.forEach((js, i) => {
+    const ms = chainMeshes(js); let c = 0;
+    for (; c <= want; c += 0.05) { js[0].rotation.x = -c * 0.95; js[1].rotation.x = -c * 1.15; js[2].rotation.x = -c * 0.75; hand.updateMatrixWorld(true); if (big.g.visible && meshesInside(ms)) { c -= 0.05; break; } }
+    if (window.DBG) console.log('finger', i, c.toFixed(2), want.toFixed(2));
+    c = Math.min(c, want); js[0].rotation.x = -c * 0.95; js[1].rotation.x = -c * 1.15; js[2].rotation.x = -c * 0.75;
+  });
+  if (noThumb) return;
+  // the thumb swings across in front of the unit (opposition) and bends a little, until it touches
+  const ms = chainMeshes([th1, th2, th3]); const om = 0.4 + 0.7 * wantT / 0.9; let o = 0.4;   // opposition stays within what a thumb does
+  for (; o <= om; o += 0.05) { poseThumb(o, 0.25 + 0.45 * o); hand.updateMatrixWorld(true); if (big.g.visible && meshesInside(ms)) { o -= 0.05; break; } }
+  o = Math.max(0.4, Math.min(o, om)); poseThumb(o, 0.25 + 0.45 * o);
+}
+function handInside(u) {
+  u.g.updateMatrixWorld(true); _inv.copy(u.g.matrixWorld).invert(); const b = BOXL.get(u);
+  for (const m of handMeshes) { const P = m.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).applyMatrix4(_inv); if (b.containsPoint(_v)) return true; } }
+  return false;
+}
+// exact contact against the device's real shape (not its box): a point is inside a part when a ray from it crosses that
+// part's surface an odd number of times. Used to stop each finger and the thumb where they touch the unit.
+const _rc = new THREE.Raycaster(), _rd = new THREE.Vector3(0.31, 0.83, 0.46).normalize(), _rp = new THREE.Vector3();
+let devMeshes = null;
+function insideDev(ms) {
+  if (!devMeshes) { devMeshes = []; for (const u of [big, small]) u.g.traverse(o => { if (o.isMesh) { devMeshes.push(o); o.material.side = THREE.DoubleSide; } }); }
+  const live = devMeshes.filter(o => o.visible && (big.g.visible || small.g.visible)); let n = 0;
+  for (const m of ms) { m.updateMatrixWorld(true); const P = m.geometry.attributes.position;
+    for (let i = 0; i < P.count; i++) { _rp.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); _rc.set(_rp, _rd);
+      const per = new Map(); for (const h of _rc.intersectObjects(live, false)) per.set(h.object, (per.get(h.object) || 0) + 1);
+      for (const c of per.values()) if (c % 2) { n++; break; } } }
+  return n;
+}
+function coatIn(ms) { let d = 0;
+  for (const m of ms) { m.updateMatrixWorld(true); const P = m.geometry.attributes.position;
+    for (let i = 0; i < P.count; i += 2) { _rp.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+      if (_rp.y > HEMY + 0.002 && _rp.y < TOPY && Math.abs(_rp.x) < 0.11) d = Math.max(d, PZ + 0.004 - _rp.z); } }
+  return d; }
+function settleOnCoat() {
+  hand.updateMatrixWorld(true);
+  fingers.forEach(js => { const ms = chainMeshes(js);
+    let c = -js[0].rotation.x / 0.95; const set = c => { js[0].rotation.x = -c * 0.95; js[1].rotation.x = -c * 1.15; js[2].rotation.x = -c * 0.75; hand.updateMatrixWorld(true); };
+    while (c > -0.25 && coatIn(ms) > 0) { c -= 0.05; set(c); } });
+  const ms = chainMeshes([th1, th2, th3]); let o = thO.rotation.x / -0.9; const f = th2.rotation.z / -0.6;
+  while (o > -0.2 && coatIn(ms) > 0) { o -= 0.05; poseThumb(o, f); hand.updateMatrixWorld(true); }
+}
+function settleOnDevice() {      // each finger and the thumb: if it went into the unit, the smallest change that brings it out
+  hand.updateMatrixWorld(true);
+  fingers.forEach(js => { const ms = chainMeshes(js); if (!insideDev(ms)) return;
+    const c0 = -js[0].rotation.x / 0.95, set = c => { js[0].rotation.x = -c * 0.95; js[1].rotation.x = -c * 1.15; js[2].rotation.x = -c * 0.75; hand.updateMatrixWorld(true); };
+    for (let d = 0.04; d <= 1.2; d += 0.04) { for (const c of [c0 - d, c0 + d]) { if (c < 0 || c > 1.6) continue; set(c); if (!insideDev(ms)) return; } }
+    set(c0); });
+  const ms = chainMeshes([th1, th2, th3]); if (!insideDev(ms)) return;
+  const o0 = thO.rotation.x / -0.9, f0 = th2.rotation.z / -0.6;
+  for (let d = 0.04; d <= 1.0; d += 0.04) for (const [o, f] of [[o0, f0 - d], [o0 - d, f0], [o0, f0 + d], [o0 - d, f0 - d], [o0 + d, f0]]) {
+    poseThumb(o, f); hand.updateMatrixWorld(true); if (!insideDev(ms)) return; }
+  poseThumb(o0, f0);
+}
+const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0008, 0.0008, 1, 10), mk(0xe4e1da)); s.add(cord);
+const toW = (u, v) => new THREE.Vector3(...v).applyQuaternion(G).add(u.g.position);
+// a unit is placed by where its clip grips the hem: clip centre x (model 18.25 / 72.75 mm), hem height, drop below it
+const CLIPX = { big: 0.01825, small: 0.07275 };
+function placeUnit(u, name, cx, drop) {
+  u.g.position.set(cx - CLIPX[name], HEMY + dev.hem - drop, PZ - dev.fy);
+}
+const LEVER = [0.01825, 0.0285, 0.016];
+const LZ = { big: 0.016, small: 0.016 };       // where the thumb presses: the big clip's paddle near its top (above the pivot)      // lever centre in the big unit (model); the hand presses here
+function leverWorld(u, name) { const v = [...LEVER]; v[0] = CLIPX[name]; return toW(u, v); }
+
+// ---------- timeline ----------
+const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+function track(t, keys) {     // keys: [[time, value(s)]...], eased between
+  if (t <= keys[0][0]) return keys[0][1];
+  for (let i = 1; i < keys.length; i++) if (t <= keys[i][0]) {
+    const [t0, a] = keys[i - 1], [t1, b] = keys[i], f = ease((t - t0) / (t1 - t0));
+    return Array.isArray(a) ? a.map((v, j) => v + (b[j] - v) * f) : a + (b - a) * f;
+  }
+  return keys[keys.length - 1][1];
+}
+const REST = [-0.232, 0.735, 0.03];          // hanging at his side
+const CLIP_A = -0.09;
+const FINAL_B = -0.06 + 0.008;                  // hem edge of side B when the reel has brought it close
+// ---------- how the hand holds a unit: a pinch, thumb pad on the clip's lever (front), index and middle finger pads on the
+// back of the clip behind it. Solved once, as a hand pose fixed to the unit, the way a held thing moves with the hand.
+const elbowFor = w => { const n = w.clone().sub(SR).normalize(); let best = 1e9, E = null, ang = 0;
+  for (let k = -32; k <= 32; k++) { const a = k * Math.PI / 64, e = ikPole(SR, w, POLE0.clone().applyAxisAngle(n, a));
+    const c = 300 * (limbDepth(SR, e, 0.05) + limbDepth(e, w, 0.045)) + 0.25 * Math.abs(a) + 4 * Math.abs(a - prevPoleAng); if (c < best) { best = c; E = e; ang = a; } }
+  return { E, ang }; };
+function poseGrip(c, o, f) { fingers.forEach((js, i) => { const ci = i < 2 ? c * (i ? 1.08 : 1) : 1.25; js[0].rotation.x = -ci * 0.95; js[1].rotation.x = -ci * 1.15; js[2].rotation.x = -ci * 0.75; }); poseThumb(o, f); }
+const thumbPad = () => th3.localToWorld(new THREE.Vector3(0.004, 0.011, 0));
+const idxPad = () => fingers[0][2].localToWorld(new THREE.Vector3(0, 0.011, -0.006)).add(fingers[1][2].localToWorld(new THREE.Vector3(0, 0.011, -0.006))).multiplyScalar(0.5);
+function solveGrip(u, name, cx, seed) {
+  placeUnit(u, name, cx, 0); u.lev.quaternion.identity(); u.g.visible = true; u.g.updateMatrixWorld(true);
+  const b = BOXL.get(u);
+  const P1 = u.lev.localToWorld(new THREE.Vector3(CLIPX[name] - dev.piv[0], LEVER[1] - dev.piv[1] + 0.0098, LZ[name] - dev.piv[2]));
+  const P2 = toW(u, [CLIPX[name], b.min.y + 0.006, b.max.z + 0.0085]);   // fingertips under the unit, toward its back
+  let rnd = 12345; const R = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
+  const cost = x => {
+    hand.quaternion.setFromEuler(new THREE.Euler(x[0], x[1], x[2], 'YXZ')); poseGrip(x[3], x[4], x[5]);
+    hand.position.set(0, 0, 0); hand.updateMatrixWorld(true); hand.position.copy(P1.clone().sub(thumbPad())); hand.updateMatrixWorld(true);
+    let c = 40 * idxPad().distanceToSquared(P2) / 1e-4;            // (cm^2)
+    const w = hand.position, reach = w.distanceTo(SR); if (reach > L1 + L2 - 0.01) c += 400 * (reach - L1 - L2 + 0.01) * 100;
+    const { E } = elbowFor(w), fa = w.clone().sub(E).normalize(); c += 150 * (limbDepth(SR, E, 0.05) + limbDepth(E, w, 0.045)) / 0.01;
+    const _q = 0, yA = new THREE.Vector3(0, 1, 0).applyQuaternion(hand.quaternion);
+    const bend = fa.angleTo(yA); if (bend > WRIST_MAX) c += 30 * (bend - WRIST_MAX);
+    // the back of the hand should not face the body (the palm side turned out is a forced twist)
+    const zA = new THREE.Vector3(0, 0, 1).applyQuaternion(hand.quaternion); c += 2 * Math.max(0, -zA.z - 0.3);
+    if (meshesInside([palm, wristM, ...chainMeshes(fingers[2]), ...chainMeshes(fingers[3])])) c += 3;
+    let pen = 0; for (const m of [palm, wristM, ...chainMeshes([th1])]) { const P = m.geometry.attributes.position;
+      for (let i = 0; i < P.count; i += 4) { _v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+        if (_v.y > HEMY - 0.002 && Math.abs(_v.x) < OUT) pen = Math.max(pen, PZ + 0.006 - _v.z); } }
+    c += 150 * pen / 0.01;                    // the hand stays in front of the coat
+    if (window._cd) console.log('seed', 'idx', (idxPad().distanceTo(P2)*1000).toFixed(0), 'reach', reach.toFixed(3), 'bend', (bend*57.3).toFixed(0), 'zA', zA.z.toFixed(2), 'pen', (pen*1000).toFixed(0), 'arm', ((limbDepth(SR, E, 0.05) + limbDepth(E, w, 0.045))*1000).toFixed(1), 'inside', meshesInside([palm, wristM, ...chainMeshes(fingers[2]), ...chainMeshes(fingers[3])]), 'wrist', w.toArray().map(v=>v.toFixed(3)), 'c', c.toFixed(1));
+    return c;
+  };
+  let best = null, bc = 1e9; const SEEDS = [];
+  for (const [y, z] of [[[1, -0.2, 0], [0, -1, 0]], [[1, 0.2, -0.2], [0, -1, 0.2]], [[1, -0.4, 0.1], [0.2, -1, 0.3]], [[0.8, -0.5, -0.2], [0.3, -0.6, 0.7]]]) {
+    const Y = new THREE.Vector3(...y).normalize(), Z0 = new THREE.Vector3(...z); const Z = Z0.addScaledVector(Y, -Z0.dot(Y)).normalize(), X = new THREE.Vector3().crossVectors(Y, Z);
+    const e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z), 'YXZ');
+    for (const c of [0.5, 0.9]) for (const o of [0.6, 0.9]) { const x = [e.x, e.y, e.z, c, o, 0.4]; const cc = cost(x); SEEDS.push([cc, x]); if (cc < bc) { bc = cc; best = x; } }
+  }
+  for (let i = 0; i < 700; i++) { const x = [R() * 6.283, (R() - 0.5) * 3.14, R() * 6.283, 0.2 + R() * 1.2, 0.3 + R() * 0.8, R() * 0.8]; const c = cost(x); if (c < bc) { bc = c; best = x; } }
+  if (seed) { window._cd = 1; const c0 = cost(seed); window._cd = 0; SEEDS.push([c0, seed]); if (c0 < bc) { bc = c0; best = seed; } }
+  SEEDS.sort((p, q) => p[0] - q[0]); const pool = [best, ...SEEDS.slice(0, 4).map(p => p[1])]; let st;
+  for (const start of pool) { let b0 = start, c0 = cost(start); st = [0.4, 0.4, 0.4, 0.3, 0.2, 0.2];
+  for (let it = 0; it < 900; it++) { const x = best.map((v, i) => v + (R() - 0.5) * st[i]); x[3] = Math.min(1.5, Math.max(0.1, x[3])); x[4] = Math.min(1.1, Math.max(0.2, x[4])); x[5] = Math.min(0.9, Math.max(0, x[5]));
+    const c = cost(x); if (c < c0) { c0 = c; b0 = x; } if (it % 150 === 149) st = st.map(v => v * 0.6); }
+  if (c0 < bc) { bc = c0; best = b0; } }
+  cost(best); hand.updateMatrixWorld(true);
+  const rel = new THREE.Matrix4().copy(u.g.matrixWorld).invert().multiply(hand.matrixWorld);
+  { const w = hand.position, { E } = elbowFor(w); console.log('bend', (new THREE.Vector3().subVectors(w, E).normalize().angleTo(new THREE.Vector3(0, 1, 0).applyQuaternion(hand.quaternion)) * 57.3).toFixed(0), 'reach', w.distanceTo(SR).toFixed(3), 'inside', meshesInside([palm, wristM, ...chainMeshes(fingers[2]), ...chainMeshes(fingers[3])])); }
+  console.log('grip', name, 'cost', bc.toFixed(3), 'idx err mm', (idxPad().distanceTo(P2) * 1000).toFixed(1), 'params', best.map(v => v.toFixed(2)).join(','));
+  return { rel, c: best[3], o: best[4], f: best[5], x: best };
+}
+const _gripDbg = 0;
+const GRIP = { big: solveGrip(big, 'big', CLIP_A) }; GRIP.small = solveGrip(small, 'small', 0.01, GRIP.big.x);
+// the big unit is held exactly as the small one: thumb from above onto the middle of the clip's paddle
+GRIP.big = Object.assign({}, GRIP.small, { rel: new THREE.Matrix4().makeTranslation(CLIPX.big - CLIPX.small, 0, 0).multiply(GRIP.small.rel) });
+window.frame = t => {
+  // hems: two tries by hand (the other side slips away), then the device
+  // he holds his own side (A, under his hand) and brings it over; side B slips away each time
+  st.eA0 = track(t, [[0, -0.06], [3.2, -0.06], [4.4, 0.035], [5.0, 0.01], [5.8, 0.05], [6.6, -0.06]]);
+  // side B is only nudged: it gives a little, late, as A comes near, and sways back on its own
+  let eB = track(t, [[0, 0.06], [3.7, 0.06], [4.5, 0.078], [5.1, 0.072], [5.5, 0.07], [6.0, 0.086], [6.8, 0.066], [7.4, 0.06]]);
+  // device: big unit to hem A, small unit to hem B, reel pulls B in
+  const bigDrop = track(t, [[7.4, 0.05], [8.6, 0.04], [9.4, 0]]);
+  const bigX = track(t, [[6.6, REST[0] + 0.03], [7.4, REST[0] + 0.03], [8.6, CLIP_A]]);
+  const bigOpen = track(t, [[8.0, 0], [8.4, 1], [9.4, 1], [9.8, 0]]);
+  const DOCK = CLIPX.small - CLIPX.big - 0.030;          // the reel holds the small unit right against the big one
+  const smallX0 = CLIP_A + DOCK;
+  const clipB = t < 13.8 ? track(t, [[10.8, smallX0], [12.2, 0.08]]) : track(t, [[13.8, 0.08], [16, FINAL_B + 0.02]]);
+  const smallDrop = t < 9.6 ? bigDrop : track(t, [[10.8, 0], [11.4, 0.04], [12.2, 0.04], [12.8, 0]]);
+  const smallOpen = track(t, [[10.2, 0], [10.6, 1], [12.8, 1], [13.2, 0]]);
+  if (t >= 13.2) eB = clipB - 0.02;
+  st.eB0 = eB;
+  st.ys = track(t, [[18.3, HEMY - 0.01], [21.3, TOPY - 0.03]]);
+  // putting the zipper together: he takes the bottom of side A's tape, lifts it a little so the pin clears the box,
+  // brings it over the box and lowers it, so the pin goes down into the box; then he pulls the slider up
+  st.pullTilt = track(t, [[17.95, 0], [18.3, 1.15], [21.1, 1.15], [21.5, 0]]);
+  st.liftA = track(t, [[16.5, 0], [16.95, 0.028], [17.45, 0.028], [17.9, 0]]);
+  if (t > 16.9 && t < 18.3) st.eA0 = track(t, [[16.95, -0.06], [17.4, FINAL_B - 0.0065]]);
+  else if (t >= 18.3) st.eA0 = FINAL_B - 0.0065;
+  placeUnit(big, 'big', t < 9.4 ? bigX : CLIP_A, bigDrop);
+  placeUnit(small, 'small', t < 9.6 ? (t < 9.4 ? bigX : CLIP_A) + DOCK : clipB, smallDrop);
+  big.g.position.y += liftAt(CLIP_A, HEMY);
+  big.lev.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), dev.open * bigOpen);
+  small.lev.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), dev.open * smallOpen);
+  const vis = t >= 7.4; big.g.visible = small.g.visible = cord.visible = vis;
+  const CZ = new THREE.Vector3(0, 0, 0.005), A = toW(big, dev.exit).add(CZ), B = toW(small, dev.hole).add(CZ), d = new THREE.Vector3().subVectors(B, A), L = d.length();
+  cord.position.copy(A).addScaledVector(d, 0.5); cord.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()); cord.scale.set(1, L, 1);
+  reel.rotation.y = (L - (dev.hole[0] - dev.exit[0])) / dev.rreel;
+  if (window.DBGC) console.log('P cord', t.toFixed(2), A.toArray().map(v => (v * 1000).toFixed(0)).join(','), B.toArray().map(v => (v * 1000).toFixed(0)).join(','), 'L', (L * 1000).toFixed(0), 'vis', cord.visible);
+  drawJacket();
+  // right hand
+  const YHEM = new THREE.Vector3(...(window.HEMY_ || [0.9, -0.43, 0.05])).normalize(), WO = window.HEMW || [-0.125, 0.012, 0.016];
+  // at the hem (as in the photo): the hand just below the coat's bottom edge, pointing in toward the zipper, the fingers
+  // curled up behind the fabric and the thumb over its front; H is placed so that the wrist comes out where wanted
+  const hemA = new THREE.Vector3(st.eA0 + WO[0], HEMY + WO[1], PZ + WO[2]).addScaledVector(YHEM, HANDLEN).toArray();   // the coat's bottom corner at the zipper edge, in a loose fist (as in the photo)   // the very bottom of the coat: fingers hooked round the hem's edge, thumb in front
+  const OFF = [0.012, -0.012, 0.012];   // the hand holds the unit from the side and below, so the clip stays in view
+  // a unit is held the way one holds a small box: the big one from the side (palm just off its outer end, fingers across
+  // its front face, thumb on top), the small one from above (fingers down its front face); H sits over the front face
+  // a unit is held like a clothes peg: thumb pad on the clip's lever (front face), fingers under and round the unit
+  const leverPt = (u, name, out) => { u.g.updateMatrixWorld(true);
+    return u.lev.localToWorld(new THREE.Vector3(CLIPX[name] - dev.piv[0], LEVER[1] - dev.piv[1] + out, LZ[name] - dev.piv[2])); };
+  const lpB = leverPt(big, 'big', 0.004), lpS = leverPt(small, 'small', 0.004);
+  const lvB = lpB.clone().add(new THREE.Vector3(0.0, -0.05, -0.012)).toArray(), lvS = lpS.clone().add(new THREE.Vector3(0.0, -0.05, -0.012)).toArray();
+  const zipAt = [slider.position.x + 0.004, slider.position.y - 0.022, PZ + 0.022];
+  const pinAt = [pin.position.x - 0.004, pin.position.y + 0.006, PZ + 0.022];      // the bottom of side A's tape, by the pin
+  let H;
+  if (t < 6.6) H = t >= 3.2 && t <= 5.8 ? hemA : track(t, [[0, REST], [2, REST], [2.7, [hemA[0] - 0.03, hemA[1] - 0.035, hemA[2] + 0.03]], [3.2, hemA], [5.8, hemA], [6.1, [hemA[0] - 0.03, hemA[1] - 0.035, hemA[2] + 0.03]], [6.6, REST]]);
+  else if (t < 9.8) H = t < 7.4 ? track(t, [[6.6, REST], [7.4, lvB]]) : lvB;
+  else if (t < 13.4) H = t < 10.2 ? track(t, [[9.8, lvB], [10.2, lvS]]) : lvS;
+  else if (t < 16.4) H = track(t, [[13.4, lvS], [14.4, REST], [15.6, REST], [16.4, pinAt]]);
+  else if (t < 17.9) H = pinAt;
+  else if (t < 18.3) H = track(t, [[17.9, pinAt], [18.3, zipAt]]);
+  else if (t < 21.3) H = zipAt;
+  else H = track(t, [[21.3, zipAt], [22.4, REST]]);
+  const Hv = new THREE.Vector3(...H);
+  // the grip point is H; the hand lies along the forearm, back of the hand toward the viewer
+  // hand direction and which way the back of the hand faces, by what it is doing: hanging at his side (back outward),
+  // at the hem (fingers toward the middle), holding the device (palm out, fingers behind it), at the slider pull
+  const wM = track(t, [[2.2, 0], [3.0, 1], [5.9, 1], [6.5, 0]]), wH = track(t, [[6.6, 0], [7.4, 1], [13.4, 1], [14.2, 0]]), wZ = track(t, [[15.6, 0], [16.4, 1], [21.3, 1], [22.0, 0]]);
+  const wR = Math.max(0, 1 - wM - wH - wZ);
+  const dHold = new THREE.Vector3(0.2, -0.9, -0.4).normalize();   // from above, fingers down over the unit's outer end
+  const yWant = new THREE.Vector3(0.05, -1, 0.12).multiplyScalar(wR).addScaledVector(YHEM, wM)
+    .addScaledVector(dHold, wH).addScaledVector(new THREE.Vector3(...(window.PY_ || [0.35, -0.85, -0.15])).normalize(), wZ);
+  const zWant = new THREE.Vector3(-1, 0, 0.3).multiplyScalar(wR).addScaledVector(window.HEMZ_ ? new THREE.Vector3(...window.HEMZ_) : new THREE.Vector3(0, -0.2, 1), wM).addScaledVector(new THREE.Vector3(...(window.PZ_ || [-0.6, 0, 0.8])), wZ).addScaledVector(new THREE.Vector3(-0.25, 0.1, 1), wH);   // back of the hand out: thumb on the lever, fingers round the unit's end and bottom
+  // the elbow: out to the side by default; at the hem the arm hangs by the body, elbow a little back (as in the photo)
+  POLE0.set(-1, -0.6, 0.3).normalize().lerp(new THREE.Vector3(-1, -0.2, -0.25).normalize(), wM).normalize();
+  WRIST_MAX = THREE.MathUtils.degToRad(50 + 15 * wM);   // (a wrist turned in and down a little more at the hem)
+  let { wrist, E, yAx } = solveArm(Hv, yWant);
+  const zAx = zWant.clone().addScaledVector(yAx, -zWant.dot(yAx)); if (zAx.lengthSq() < 1e-6) zAx.set(0, 0, 1).addScaledVector(yAx, -yAx.z);
+  zAx.normalize(); const xAx = new THREE.Vector3().crossVectors(yAx, zAx);
+  hand.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAx, yAx, zAx)); hand.position.copy(wrist);
+  // fingers: relaxed when free; around the hem and the slider pull by set poses; around the device each finger and the
+  // thumb close until they touch it, so the hand holds it without going into it
+  const relaxed = 0.35, onHem = track(t, [[2.6, 0], [3.2, 1], [5.9, 1], [6.4, 0]]), onZip = track(t, [[16.1, 0], [16.5, 1], [17.85, 1], [18.0, 0.55], [18.2, 1], [21.1, 1], [21.6, 0]]);
+  poseFingers((window.FC_ || [1.2, 1.1, 0.95, 0.85]).map(c => relaxed + (c - relaxed) * onHem)); poseThumb(0.3 + (window.TH_ ? window.TH_[0] : 0.1) * onHem, 0.2 + (window.TH_ ? window.TH_[1] : 0.3) * onHem);   // at the hem: fingertips hooked round its bottom edge, thumb against it
+  if (onZip > 0) {     // a pinch: thumb pad and the index finger's tip close on the pin (then on the slider's pull); the other fingers folded
+    const P = window.PP_ || [1.1, 1.25, 1.35, 1.4, 1.0, 1.15];
+    poseFingers(P.slice(0, 4).map(c => relaxed + (c - relaxed) * onZip)); poseThumb(0.3 + (P[4] - 0.3) * onZip, 0.2 + (P[5] - 0.2) * onZip); }
+  if (t >= 7.0 && t < 14.2) {
+    // the hand takes the unit in its pinch (pose fixed to the unit), moves straight over to the other unit's clip, and
+    // lets go of it
+    const gw = track(t, [[7.0, 0], [7.4, 1], [13.4, 1], [14.0, 0]]), fx = ease((t - 9.8) / 0.55);
+    const gpose = (u, g) => { u.g.updateMatrixWorld(true); const M = new THREE.Matrix4().copy(u.g.matrixWorld).multiply(g.rel);
+      const p = new THREE.Vector3(), q = new THREE.Quaternion(), sc = new THREE.Vector3(); M.decompose(p, q, sc); return [p, q]; };
+    const [pB, qB] = gpose(big, GRIP.big), [pS, qS] = gpose(small, GRIP.small);
+    const gp = pB.clone().lerp(pS, fx).add(new THREE.Vector3(0, 0.012, 0.025).multiplyScalar(Math.sin(Math.PI * fx))), gq = qB.clone().slerp(qS, fx);
+    const gB = GRIP.big, gS = GRIP.small, press = fx < 0.5 ? bigOpen : smallOpen, open = Math.sin(Math.PI * fx);
+    wrist.lerp(gp, gw); hand.quaternion.slerp(gq, gw); hand.position.copy(wrist);
+    const gc = gB.c + (gS.c - gB.c) * fx - 0.4 * open, go = gB.o + (gS.o - gB.o) * fx - 0.25 * open, gf = gB.f + (gS.f - gB.f) * fx - 0.3 * open;
+    poseGrip(0.3 + (gc - 0.3) * gw, 0.35 + (go - 0.35) * gw, 0.2 + (gf + 0.12 * press - 0.2) * gw);
+    if (gw > 0.5 && press > 0) {   // the thumb pushes the lever in: its pad follows the lever's face
+      const un = fx < 0.5 ? 'big' : 'small', uu = fx < 0.5 ? big : small; uu.g.updateMatrixWorld(true);
+      const tgt = uu.lev.localToWorld(new THREE.Vector3(CLIPX[un] - dev.piv[0], LEVER[1] - dev.piv[1] + 0.0098, LZ[un] - dev.piv[2]));
+      const o0 = thO.rotation.x / -0.9; let bf = th2.rotation.z / -0.6, bd = 1e9; hand.updateMatrixWorld(true);
+      for (let df = -0.2; df <= 0.8; df += 0.04) { const f = gf + df; poseThumb(o0, f); hand.updateMatrixWorld(true); const d = thumbPad().distanceTo(tgt); if (d < bd) { bd = d; bf = f; } }
+      poseThumb(o0, bf);
+    }
+    const eb = elbowFor(wrist); E = eb.E; prevPoleAng = eb.ang;
+    settleOnDevice();
+  }
+  {
+    if (wZ > 0.3) {     // at the zipper: the pinch is put on its target, fingers and thumb rest on the coat's surface
+      hand.updateMatrixWorld(true);
+      const tgt = new THREE.Vector3(...track(t, [[17.9, [pin.position.x, pin.position.y - 0.002, PZ + 0.006]], [18.3, [pull.position.x, slider.position.y - 0.007 - 0.021 * Math.cos(st.pullTilt), PZ + 0.01 + 0.021 * Math.sin(st.pullTilt)]]]));
+      const mid = thumbPad().add(fingers[0][2].localToWorld(new THREE.Vector3(0, 0.012, 0))).multiplyScalar(0.5);
+      if (window.DBG) console.log('P pinch gap', (thumbPad().distanceTo(fingers[0][2].localToWorld(new THREE.Vector3(0, 0.012, 0))) * 1000).toFixed(1), 'shift', (tgt.distanceTo(mid) * 1000).toFixed(0));
+      hand.position.addScaledVector(tgt.sub(mid), Math.min(1, (wZ - 0.3) / 0.5)); wrist = hand.position.clone();
+      if (window.DBG) { hand.updateMatrixWorld(true); console.log('P coatIn', fingers.map(js => (coatIn(chainMeshes(js)) * 1000).toFixed(1)).join(','), 'thumb', (coatIn(chainMeshes([th1, th2, th3])) * 1000).toFixed(1)); }
+      const eb = elbowFor(wrist); E = eb.E; prevPoleAng = eb.ang; settleOnCoat(); if (big.g.visible) settleOnDevice(); }
+    hand.updateMatrixWorld(true); let pen = 0; const ms = wM > 0.3 || wH > 0.3 || wZ > 0.3 ? [palm, wristM] : handMeshes;
+    for (const m of ms) { const P = m.geometry.attributes.position;
+      for (let i = 0; i < P.count; i += 3) { _v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+        if (_v.y > HEMY + 0.004 && _v.y < TOPY && Math.abs(_v.x) < OUT) pen = Math.max(pen, PZ + 0.006 - _v.z); } }
+    if (window.DBG) console.log('t',t.toFixed(2),'pen',(pen*1000).toFixed(1),'Hv',Hv.toArray().map(v=>v.toFixed(3)),'wrist',wrist.toArray().map(v=>v.toFixed(3)),'yAx',yAx.toArray().map(v=>v.toFixed(2)));
+    if (pen > 0) { hand.position.z += pen; wrist = hand.position.clone(); E = ikPole(SR, wrist, POLE0.clone().applyAxisAngle(wrist.clone().sub(SR).normalize(), prevPoleAng)); }
+  }
+  setLimb(ru, SR, E); setLimb(rf, E, wrist);
+  window._E = E.clone();
+  if (window.DBGE) console.log('P E', t.toFixed(2), E.toArray().map(v => (v * 1000).toFixed(0)).join(','), 'W', wrist.toArray().map(v => (v * 1000).toFixed(0)).join(','), 'ang', (new THREE.Vector3().subVectors(SR, E).angleTo(new THREE.Vector3().subVectors(wrist, E)) * 57.3).toFixed(0));
+  if (window.DBG) { hand.updateMatrixWorld(true); const tipW = j => j.localToWorld(new THREE.Vector3(0, 0.02, 0));
+    console.log('P fingers', fingers.map(js => tipW(js[2]).toArray().map(v => ((v) * 1000).toFixed(0)).join(',')).join(' | '), ' knuckles', fingers.map(js => js[0].localToWorld(new THREE.Vector3()).toArray().map(v => (v * 1000).toFixed(0)).join(',')).join(' | '), ' thumb', tipW(th3).toArray().map(v => (v * 1000).toFixed(0)).join(','), ' HEMY', HEMY * 1000, 'PZ', PZ * 1000, 'eA0', (st.eA0*1000).toFixed(0)); }
+
+  // camera: wide, then closer to the hem for the device, then back
+  const WIDE = [1.1, 1.05, 3.7, 0, 0.92, 0], MID = [0.45, 1.05, 1.35, 0, 1.0, 0.08], CLOSE = [0.06, 0.865, 0.42, -0.005, 0.912, 0.11];
+  // while a clip is pressed and put on the hem, the camera moves round to the side, so the lever is seen going in and out
+  const SIDE_B = [0.12, 0.90, 0.30, -0.09, 0.89, 0.1], SIDE_S = [0.26, 0.92, 0.27, 0.02, 0.89, 0.1];
+  const C = track(t, [[0, WIDE], [1.6, WIDE], [2.8, MID], [6.6, MID], [7.6, CLOSE], [8.1, SIDE_B], [9.8, SIDE_B], [10.3, SIDE_S], [13.3, SIDE_S], [14.0, CLOSE], [18.0, CLOSE], [19.2, [0.4, 1.02, 1.1, 0, 1.0, 0.08]], [21.3, [0.5, 1.15, 1.6, 0, 1.12, 0.06]], [22.3, WIDE], [23.5, WIDE]]);
+  hand.visible = !window.NOHAND;
+  const CC = window.CAMO || C; cam.position.set(CC[0], CC[1], CC[2]); cam.lookAt(CC[3], CC[4], CC[5]);
+  if (window.DBG) { if (!window._mk) { window._mk = new THREE.Mesh(new THREE.SphereGeometry(0.0025), new THREE.MeshBasicMaterial({ color: 0xff0000, depthTest: false })); window._mk.renderOrder = 9; s.add(window._mk); }
+    const uu = t < 9.9 ? big : small, nn = t < 9.9 ? 'big' : 'small'; uu.g.updateMatrixWorld(true); window._mk.position.copy(uu.lev.localToWorld(new THREE.Vector3(CLIPX[nn] - dev.piv[0], LEVER[1] - dev.piv[1], LZ[nn] - dev.piv[2]))); }
+  if (window.OVR) applySnap(window.OVR);
+  if (!window.NORENDER) { xrFit(); r.render(s, cam); }
+};
+// per-frame arm/hand pose, so a whole take can be smoothed over time (a real hand does not jump between frames)
+const JOINTS = [...fingers.flat(), thO, th2, th3];
+window._snap = () => ({ p: hand.position.toArray(), q: hand.quaternion.toArray(), E: window._E.toArray(), j: JOINTS.map(o => [o.rotation.x, o.rotation.y, o.rotation.z]) });
+function applySnap(S) { hand.position.fromArray(S.p); hand.quaternion.fromArray(S.q); JOINTS.forEach((o, i) => o.rotation.set(...S.j[i]));
+  const E = new THREE.Vector3().fromArray(S.E); setLimb(ru, SR, E); setLimb(rf, E, hand.position.clone()); hand.updateMatrixWorld(true); }
+window._pen = () => {      // debug: hand vertices inside the device's solid parts (ray parity), per hand part
+  const devM = []; for (const u of [big, small]) if (u.g.visible) u.g.traverse(o => { if (o.isMesh && (window.WH || !/housing/.test(o.name))) devM.push(o); });
+  const rc = new THREE.Raycaster(), out = {}, dir = new THREE.Vector3(0.31, 0.83, 0.46).normalize();
+  devM.forEach(o => { o.updateMatrixWorld(true); o.material.side = THREE.DoubleSide; });
+  hand.updateMatrixWorld(true);
+  handMeshes.forEach((m, mi) => { const P = m.geometry.attributes.position; let n = 0, dmax = 0;
+    for (let i = 0; i < P.count; i += 3) { const v = new THREE.Vector3().fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld);
+      rc.set(v, dir); const hits = rc.intersectObjects(devM, false);
+      const per = {}; hits.forEach(h => per[h.object.uuid] = (per[h.object.uuid] || 0) + 1);
+      if (Object.values(per).some(c => c % 2 === 1)) { n++; } }
+    if (n) out[mi + ':' + (m.parent === hand ? 'palm/wrist' : m.parent.parent === hand ? 'base' : 'seg')] = n; });
+  return out; };
+window._pinch = P => { poseFingers(P.slice(0, 4)); poseThumb(P[4], P[5]); hand.updateMatrixWorld(true);
+  const it = fingers[0][2].localToWorld(new THREE.Vector3(0, 0.012, 0)), tp = thumbPad(); const inv = hand.matrixWorld.clone().invert();
+  return [it.distanceTo(tp), it.clone().applyMatrix4(inv).toArray(), tp.clone().applyMatrix4(inv).toArray()]; };
+window._state = () => { hand.updateMatrixWorld(true); const w = hand.position.toArray(), q = hand.quaternion.toArray();
+  const tips = fingers.map(js => js[2].localToWorld(new THREE.Vector3(0, 0.012, 0)).toArray()).concat([thumbPad().toArray()]);
+  return { w, q, e: rf.position.toArray(), tips }; };
+// ---------- the rigged hand (WebXR generic hand, MIT, the same as the lamp page's): it follows the hand above, which
+// stays in the scene for the contacts but is not drawn. Each bone of the rigged hand is aimed along the matching bone of the
+// hand above, every frame.
+const GLOVE = M(0x7d776f, { roughness: 0.95 });
+const HIDE = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+const XR = await new Promise((res, rej) => new GLTFLoader().load('../third_party/xr-hand-right.glb', g => res(g), undefined, rej));
+const xrRoot = XR.scene, xb = {}; let xrSkin = null;
+xrRoot.traverse(o => { if (o.isBone) xb[o.name] = o; if (o.isSkinnedMesh) xrSkin = o; });
+xrSkin.material = GLOVE; xrSkin.frustumCulled = false; xrSkin.geometry.computeVertexNormals();
+const XF = { index: 'index-finger', middle: 'middle-finger', ring: 'ring-finger', pinky: 'pinky-finger' };
+const chainOf = f => [f + '-metacarpal', f + '-phalanx-proximal', f + '-phalanx-intermediate', f + '-phalanx-distal', f + '-tip'].map(n => xb[n]);
+const XCH = Object.values(XF).map(chainOf), XTH = ['thumb-metacarpal', 'thumb-phalanx-proximal', 'thumb-phalanx-distal', 'thumb-tip'].map(n => xb[n]);
+xrRoot.updateMatrixWorld(true);
+for (const ch of [...XCH, XTH]) { let p = xb['wrist']; for (const b of ch) { p.attach(b); p = b; } }   // flat bones -> chains
+// the hand above's frame: fingers +y, palm -z, thumb -x. The rigged hand's: fingers -Y, palm -X, thumb -Z.
+const holder = new THREE.Group(), inner = new THREE.Group(); holder.add(inner); inner.add(xrRoot); hand.add(holder);
+holder.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, -1, 0), new THREE.Vector3(1, 0, 0)));
+xrRoot.updateMatrixWorld(true);
+const wp = n => xb[n].getWorldPosition(new THREE.Vector3());
+{ // scale: wrist to the middle finger's tip as long as the hand above's; wrist on the wrist, knuckles on its knuckles
+  const len = wp('wrist').distanceTo(wp('middle-finger-tip')), S = (0.086 + 0.082 + 0.004) / len * (window.XRS || 1);
+  inner.scale.setScalar(S); holder.updateMatrixWorld(true);
+  const kn = ['index-finger-phalanx-proximal', 'middle-finger-phalanx-proximal', 'ring-finger-phalanx-proximal', 'pinky-finger-phalanx-proximal'];
+  const inv = holder.matrixWorld.clone().invert();
+  const toHolder = v => v.applyMatrix4(hand.matrixWorld).applyMatrix4(inv);
+  hand.updateMatrixWorld(true);
+  const want = new THREE.Vector3(), have = new THREE.Vector3();
+  kn.forEach((n, i) => { want.add(fingers[i][0].getWorldPosition(new THREE.Vector3())); have.add(wp(n)); });
+  want.multiplyScalar(0.25); have.multiplyScalar(0.25);
+  const d = new THREE.Vector3().subVectors(want, have).applyMatrix4(new THREE.Matrix4().extractRotation(hand.matrixWorld.clone().invert()));
+  holder.position.add(d.add(new THREE.Vector3(...(window.XRO || [0, 0, 0]))));
+}
+hand.traverse(o => { if (o.isMesh && o !== xrSkin) o.material = HIDE; });
+const segTip = j => { const m = j.children.find(c => c.isMesh), p = m.geometry.parameters; return j.localToWorld(new THREE.Vector3(0, m.position.y + p.length / 2 + p.radius * 0.35, 0)); };
+const _xq = new THREE.Quaternion(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _pq = new THREE.Quaternion();
+function aim(bone, next, to) {          // turn bone (swing only) so the joint after it lies along the world direction 'to'
+  bone.updateMatrixWorld(true);
+  const p = bone.getWorldPosition(new THREE.Vector3()); _a.copy(next.getWorldPosition(new THREE.Vector3())).sub(p).normalize();
+  _xq.setFromUnitVectors(_a, _b.copy(to).normalize());
+  bone.parent.getWorldQuaternion(_pq);
+  const wq = bone.getWorldQuaternion(new THREE.Quaternion()); wq.premultiply(_xq);
+  bone.quaternion.copy(_pq.invert().multiply(wq)); bone.updateMatrixWorld(true);
+}
+const XRREST = new Map(); for (const b of Object.values(xb)) XRREST.set(b, b.quaternion.clone());
+function xrFit() {
+  for (const [b, q] of XRREST) b.quaternion.copy(q);
+  XTH[0].scale.setScalar(window.THS || 1.12);
+  hand.updateMatrixWorld(true);
+  fingers.forEach((js, i) => {
+    const P = [...js.map(j => j.getWorldPosition(new THREE.Vector3())), segTip(js[2])], ch = XCH[i];
+    // each bone aimed from where its joint now is at where the next joint of the hand above is (knuckle, then each joint)
+    for (let k = 0; k < 4; k++) aim(ch[k], ch[k + 1], new THREE.Vector3().subVectors(P[k], ch[k].getWorldPosition(new THREE.Vector3())));
+  });
+  const T = [th2, th3].map(j => j.getWorldPosition(new THREE.Vector3())); T.push(segTip(th3));
+  for (let k = 0; k < 3; k++) aim(XTH[k], XTH[k + 1], new THREE.Vector3().subVectors(T[k], XTH[k].getWorldPosition(new THREE.Vector3())));
+}
+window._xrKn = () => { xrFit(); const kn=XCH.map(c=>c[1].getWorldPosition(new THREE.Vector3())), pk=fingers.map(js=>js[0].getWorldPosition(new THREE.Vector3())); const L=c=>c[1].getWorldPosition(new THREE.Vector3()).distanceTo(c[2].getWorldPosition(new THREE.Vector3()))+c[2].getWorldPosition(new THREE.Vector3()).distanceTo(c[3].getWorldPosition(new THREE.Vector3()))+c[3].getWorldPosition(new THREE.Vector3()).distanceTo(c[4].getWorldPosition(new THREE.Vector3())); return {kn: kn.map((v,i)=>(v.distanceTo(pk[i])*1000).toFixed(1)), xl: XCH.map(c=>(L(c)*1000).toFixed(0)), pl: fingers.map(js=>{const P=[...js.map(j=>j.getWorldPosition(new THREE.Vector3())), segTip(js[2])]; return ((P[0].distanceTo(P[1])+P[1].distanceTo(P[2])+P[2].distanceTo(P[3]))*1000).toFixed(0)})}; };
+window._xrTips = () => { xrFit(); return { xr: [...XCH.map(c => c[4]), XTH[3]].map(b => b.getWorldPosition(new THREE.Vector3()).toArray()),
+  pr: [...fingers.map(js => segTip(js[2])), segTip(th3)].map(v => v.toArray()) }; };
+window.ready = true;
+</script></body></html>
