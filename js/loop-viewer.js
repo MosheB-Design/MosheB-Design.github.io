@@ -132,51 +132,24 @@ async function start(stage, status) {
     }
   }
 
-  // optional anim.hands: two hands that come in, press the model down with their fingertips and go away again.
-  // { part: the part they press, top: its top above its centre, c: [x, z] centre, r: where the fingertips land }
+  // optional anim.hands: a gloved hand (and the sleeve of its forearm) that comes in, presses the model and leaves, as
+  // the real lamp is worked. { src: its glb, next to the model, made in the model's frame at the moment it touches
+  // the part; part: the part it presses (it goes down with it); away: the way it comes from and leaves, along the arm }
   let hands = null;
   if (anim.hands && anim.press) {
     const H = anim.hands;
-    // skin from a small painted "matcap" (shading baked in a sphere picture), so the lamp's own light and glow don't
-    // burn the hands out white as they press it
-    const mc = document.createElement('canvas'); mc.width = mc.height = 128; const cx = mc.getContext('2d');
-    const gr = cx.createRadialGradient(46, 40, 4, 64, 64, 64);
-    gr.addColorStop(0, '#fae3d0'); gr.addColorStop(0.45, '#e9bf9f'); gr.addColorStop(0.85, '#c89272'); gr.addColorStop(1, '#a87556');
-    cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
-    const mtex = new THREE.CanvasTexture(mc); mtex.colorSpace = THREE.SRGBColorSpace;
-    const skin = new THREE.MeshMatcapMaterial({ matcap: mtex, transparent: true, opacity: 0 });
-    const seg = (g, a, b, r) => {        // a capsule from a to b
-      const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CapsuleGeometry(r, d.length(), 6, 14), skin);
-      m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(m);
-    };
-    const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    // one hand, palm down: the fingertips at the origin, pointing toward -x; the palm lies outward (+x); thumb on +z
-    function hand() {
-      const g = new THREE.Group();
-      const F = [[-0.028, 0.052, 0.0084, 0.011], [-0.0095, 0.063, 0.0094, 0.003], [0.0095, 0.068, 0.0097, 0], [0.028, 0.062, 0.0093, 0.004]];
-      let kx = 0;
-      for (const [z, L, r, dx] of F) {        // each finger arched: tip on the surface, up to the middle joint, then to the knuckle
-        const tip = V(dx, r, z), mid = tip.clone().add(V(Math.cos(1.0) * 0.42 * L, Math.sin(1.0) * 0.42 * L, 0)),
-              kn = mid.clone().add(V(Math.cos(0.3) * 0.58 * L, Math.sin(0.3) * 0.58 * L, 0));
-        seg(g, tip, mid, r); seg(g, mid, kn, r * 1.06); kx = Math.max(kx, kn.x);
-        if (z === F[2][0]) g.userData.kn = kn;
-      }
-      const kn = g.userData.kn;
-      // palm: a flattened rounded slab from the knuckles outward, sloping up a little to the wrist
-      const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, 0.022, 8, 20), skin);
-      palm.scale.set(0.38, 1, 1); palm.rotation.z = Math.PI / 2 + 0.16;     // its long axis along x, flat, rising a little outward
-      palm.position.set(kn.x + 0.04, kn.y + 0.006, 0); g.add(palm);
-      // thumb: from the side of the palm, forward and down, its tip resting just beside the fingers
-      const tb = V(kn.x + 0.05, kn.y - 0.002, 0.036), tm = V(kn.x + 0.012, kn.y - 0.012, 0.05), tt = V(0.022, 0.014, 0.05);
-      seg(g, tb, tm, 0.0105); seg(g, tm, tt, 0.0095);
-      return g;
-    }
-    const shell = parts.find(p => p.mesh.name === H.part).mesh;
-    const R = hand(), L = hand(); L.scale.x = -1;
-    hands = { R, L, skin, shell, set(m0, h, o) {      // h: 0 = touching, 1 = up and away; o: opacity
-      const y = shell.position.y + H.top + h * 0.06, out = h * 0.035;
-      R.position.set(H.c[0] + H.r + out, y, H.c[1]); L.position.set(H.c[0] - H.r - out, y, H.c[1]);
-      skin.opacity = o; R.visible = L.visible = o > 0.005;
+    const hg = await new GLTFLoader().loadAsync(new URL(H.src, new URL(stage.dataset.src, location.href)).href);
+    const glove = new THREE.MeshStandardMaterial({ color: 0x7d776f, roughness: 0.95 }),
+          sleeve = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.85 });
+    const arm = new THREE.Group();
+    hg.scene.traverse(o => { if (o.isMesh) { const m = o.clone(); m.material = o.name === 'sleeve' ? sleeve : glove;
+      m.geometry.computeVertexNormals(); arm.add(m); } });
+    const shell = parts.find(p => p.mesh.name === H.part).mesh, away = new THREE.Vector3(...H.away);
+    let y0 = null;
+    hands = { arm, set(m0, h) {      // h: 0 = touching .. 1 = gone, back along the arm and out of the picture
+      if (y0 === null) y0 = shell.position.y;
+      arm.position.copy(away).multiplyScalar(h * 0.5); arm.position.y += shell.position.y - y0;
+      arm.visible = h < 0.98;
     } };
   }
 
@@ -185,7 +158,7 @@ async function start(stage, status) {
   for (let i = 0; i < N; i += 3) { pose(i / N); model.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(model)); }
   // framed on the model alone (the hands only pass through), then the hands are added
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), R = size.length() / 2;
-  if (hands) { model.add(hands.R, hands.L); hands.set(0, 1, 0); }
+  if (hands) { pose(anim.press[0]); model.add(hands.arm); hands.set(0, 1); }
   const camera = new THREE.PerspectiveCamera(22, 1, R / 50, R * 20);
   const dir = new THREE.Vector3(...(stage.dataset.view || '-1,0.6,1.4').split(',').map(Number)).normalize();
   if (glow && glow.bloom) {
@@ -273,9 +246,9 @@ async function start(stage, status) {
   // (locked and lit); the next press pushes it down a little more, which lets go, and it springs back up.
   // Once used, the button takes over from the loop.
   let manual = null, move = null, locked = false;
-  const st = { m: 0, h: 1, o: 0 };      // travel, hands away (0 touching .. 1 gone up), hands opacity
+  const st = { m: 0, h: 1 };            // travel; the hand: 0 touching .. 1 gone
   const LATCH = 0.97;                       // where it rests when caught, just above the bottom
-  const ease = x => x * x * (3 - 2 * x), easeOut = x => 1 - (1 - x) * (1 - x) * (1 - x);
+  const ease = x => x * x * (3 - 2 * x), easeOut = x => 1 - (1 - x) * (1 - x) * (1 - x), easeIn = x => x * x * x;
   if (anim.press) {
     if (!document.getElementById('m3d-press-css')) {
       const css = document.createElement('style');
@@ -304,10 +277,10 @@ async function start(stage, status) {
     btn.addEventListener('click', () => {
       if (move) return;                                   // one press at a time: the button waits for the movement to end
       const H = !!hands;
-      if (!locked) run([...(H ? [[{ h: 0, o: 1 }, 0.55, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ m: LATCH }, 0.14, easeOut],
-                        ...(H ? [[{ h: 1, o: 0 }, 0.55, ease]] : [])]);
-      else run([...(H ? [[{ h: 0, o: 1 }, 0.55, easeOut]] : []), [{ m: 1 }, 0.18, ease], [{ m: 0, h: H ? 0.35 : 0 }, 0.75, easeOut],
-                ...(H ? [[{ h: 1, o: 0 }, 0.45, ease]] : [])]);
+      if (!locked) run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ m: LATCH }, 0.14, easeOut],
+                        ...(H ? [[{ h: 0 }, 0.12, ease], [{ h: 1 }, 0.8, easeIn]] : [])]);
+      else run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.18, ease], [{ m: 0, h: H ? 0.06 : 0 }, 0.7, easeOut],
+                ...(H ? [[{ h: 1 }, 0.8, easeIn]] : [])]);
       locked = !locked;
       label();
     });
@@ -340,7 +313,7 @@ async function start(stage, status) {
     const el = now - t0 - paused;
     stepMove(now);
     if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
-    if (hands) { model.updateMatrixWorld(); hands.set(st.m, st.h, st.o); }
+    if (hands) hands.set(st.m, st.h);
     if (!reduce) {
       if (manual === null) pose(el / anim.dur);
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));

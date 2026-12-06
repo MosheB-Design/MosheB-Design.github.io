@@ -79,8 +79,8 @@ lights = np.round(lights, 4).tolist()
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'press': [round(1.2 / 6.0, 4), round(2.1 / 6.0, 4)],   # loop times: up / all the way down (for the press button on the page)
-           # two hands press the shell down with their fingertips on the flat ring of its top, outside the spikes
-           'hands': {'part': 'lamp2', 'top': round(float(parts[2][0][:, 1].max() - cents[2][1]), 4), 'c': [round(float(cents[2][0]), 4), round(float(cents[2][2]), 4)], 'r': 0.081},
+           # one gloved right hand (tools/build_lamp_hand.py makes it; copy 'src' and 'away' from what it prints)
+           'hands': {'src': 'lamp-hand.glb', 'part': 'lamp2', 'away': [0.5488, 0.6767, -0.4907]},
            'look': {'crease': 30, 'roughness': 0.72, 'clearcoat': 0.0, 'env': 0.55},
            'glow': {'n': ['lamp4'], 'color': '#ffc870', 'emissive': 3.2, 'power': 0.08, 'dist': 0.045, 'bloom': {'strength': 0.3, 'radius': 0.1, 'threshold': 1.0}, 'light': lights, 'k': glow}, 'parts': anim},
           open(f'{OUT}/lamp-anim.json', 'w'), separators=(',', ':'))
