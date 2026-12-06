@@ -132,10 +132,60 @@ async function start(stage, status) {
     }
   }
 
+  // optional anim.hands: two hands that come in, press the model down with their fingertips and go away again.
+  // { part: the part they press, top: its top above its centre, c: [x, z] centre, r: where the fingertips land }
+  let hands = null;
+  if (anim.hands && anim.press) {
+    const H = anim.hands;
+    // skin from a small painted "matcap" (shading baked in a sphere picture), so the lamp's own light and glow don't
+    // burn the hands out white as they press it
+    const mc = document.createElement('canvas'); mc.width = mc.height = 128; const cx = mc.getContext('2d');
+    const gr = cx.createRadialGradient(46, 40, 4, 64, 64, 64);
+    gr.addColorStop(0, '#fae3d0'); gr.addColorStop(0.45, '#e9bf9f'); gr.addColorStop(0.85, '#c89272'); gr.addColorStop(1, '#a87556');
+    cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
+    const mtex = new THREE.CanvasTexture(mc); mtex.colorSpace = THREE.SRGBColorSpace;
+    const skin = new THREE.MeshMatcapMaterial({ matcap: mtex, transparent: true, opacity: 0 });
+    const seg = (g, a, b, r) => {        // a capsule from a to b
+      const d = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CapsuleGeometry(r, d.length(), 6, 14), skin);
+      m.position.copy(a).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.add(m);
+    };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    // one hand, palm down: the fingertips at the origin, pointing toward -x; the palm lies outward (+x); thumb on +z
+    function hand() {
+      const g = new THREE.Group();
+      const F = [[-0.028, 0.052, 0.0084, 0.011], [-0.0095, 0.063, 0.0094, 0.003], [0.0095, 0.068, 0.0097, 0], [0.028, 0.062, 0.0093, 0.004]];
+      let kx = 0;
+      for (const [z, L, r, dx] of F) {        // each finger arched: tip on the surface, up to the middle joint, then to the knuckle
+        const tip = V(dx, r, z), mid = tip.clone().add(V(Math.cos(1.0) * 0.42 * L, Math.sin(1.0) * 0.42 * L, 0)),
+              kn = mid.clone().add(V(Math.cos(0.3) * 0.58 * L, Math.sin(0.3) * 0.58 * L, 0));
+        seg(g, tip, mid, r); seg(g, mid, kn, r * 1.06); kx = Math.max(kx, kn.x);
+        if (z === F[2][0]) g.userData.kn = kn;
+      }
+      const kn = g.userData.kn;
+      // palm: a flattened rounded slab from the knuckles outward, sloping up a little to the wrist
+      const palm = new THREE.Mesh(new THREE.CapsuleGeometry(0.041, 0.022, 8, 20), skin);
+      palm.scale.set(0.38, 1, 1); palm.rotation.z = Math.PI / 2 + 0.16;     // its long axis along x, flat, rising a little outward
+      palm.position.set(kn.x + 0.04, kn.y + 0.006, 0); g.add(palm);
+      // thumb: from the side of the palm, forward and down, its tip resting just beside the fingers
+      const tb = V(kn.x + 0.05, kn.y - 0.002, 0.036), tm = V(kn.x + 0.012, kn.y - 0.012, 0.05), tt = V(0.022, 0.014, 0.05);
+      seg(g, tb, tm, 0.0105); seg(g, tm, tt, 0.0095);
+      return g;
+    }
+    const shell = parts.find(p => p.mesh.name === H.part).mesh;
+    const R = hand(), L = hand(); L.scale.x = -1;
+    hands = { R, L, skin, shell, set(m0, h, o) {      // h: 0 = touching, 1 = up and away; o: opacity
+      const y = shell.position.y + H.top + h * 0.06, out = h * 0.035;
+      R.position.set(H.c[0] + H.r + out, y, H.c[1]); L.position.set(H.c[0] - H.r - out, y, H.c[1]);
+      skin.opacity = o; R.visible = L.visible = o > 0.005;
+    } };
+  }
+
   // frame the whole movement: union of the bounding boxes over the loop
   const box = new THREE.Box3();
   for (let i = 0; i < N; i += 3) { pose(i / N); model.updateMatrixWorld(true); box.union(new THREE.Box3().setFromObject(model)); }
+  // framed on the model alone (the hands only pass through), then the hands are added
   const c = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()), R = size.length() / 2;
+  if (hands) { model.add(hands.R, hands.L); hands.set(0, 1, 0); }
   const camera = new THREE.PerspectiveCamera(22, 1, R / 50, R * 20);
   const dir = new THREE.Vector3(...(stage.dataset.view || '-1,0.6,1.4').split(',').map(Number)).normalize();
   if (glow && glow.bloom) {
@@ -223,6 +273,7 @@ async function start(stage, status) {
   // (locked and lit); the next press pushes it down a little more, which lets go, and it springs back up.
   // Once used, the button takes over from the loop.
   let manual = null, move = null, locked = false;
+  const st = { m: 0, h: 1, o: 0 };      // travel, hands away (0 touching .. 1 gone up), hands opacity
   const LATCH = 0.97;                       // where it rests when caught, just above the bottom
   const ease = x => x * x * (3 - 2 * x), easeOut = x => 1 - (1 - x) * (1 - x) * (1 - x);
   if (anim.press) {
@@ -233,6 +284,7 @@ async function start(stage, status) {
 .m3d-btn::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid currentColor;box-sizing:border-box;transition:background .2s}
 .m3d-btn.on::before{background:#ffc870;border-color:#ffc870}
 .m3d-btn:active{transform:scale(.96)}
+.m3d-btn:disabled{opacity:.55;cursor:default;transform:none}
 .m3d-btn:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}`;
       document.head.appendChild(css);
     }
@@ -247,22 +299,29 @@ async function start(stage, status) {
     };
     label();
     stage.appendChild(btn);
-    // a move: list of [value, seconds to get there, easing], from the current value
-    const run = steps => { move = { from: manual ?? 0, steps, i: 0, t: performance.now() }; };
+    // a move: list of [{m: travel, h: hands away, o: hands opacity}, seconds, easing], each from where the last ended
+    const run = steps => { move = { from: { ...st }, steps, i: 0, t: performance.now() }; btn.disabled = true; };
     btn.addEventListener('click', () => {
-      if (move) return;                                   // one press at a time
-      if (!locked) { run([[1, 0.6, ease], [LATCH, 0.14, easeOut]]); locked = true; }
-      else { run([[1, 0.16, ease], [0, 0.75, easeOut]]); locked = false; }
+      if (move) return;                                   // one press at a time: the button waits for the movement to end
+      const H = !!hands;
+      if (!locked) run([...(H ? [[{ h: 0, o: 1 }, 0.55, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ m: LATCH }, 0.14, easeOut],
+                        ...(H ? [[{ h: 1, o: 0 }, 0.55, ease]] : [])]);
+      else run([...(H ? [[{ h: 0, o: 1 }, 0.55, easeOut]] : []), [{ m: 1 }, 0.18, ease], [{ m: 0, h: H ? 0.35 : 0 }, 0.75, easeOut],
+                ...(H ? [[{ h: 1, o: 0 }, 0.45, ease]] : [])]);
+      locked = !locked;
       label();
     });
+    btn.addEventListener('m3d-done', label);
   }
   function stepMove(now) {
     if (!move) return;
     for (;;) {
-      const [to, dur, f] = move.steps[move.i], x = (now - move.t) / 1000 / dur;
-      if (x < 1) { manual = move.from + (to - move.from) * f(Math.max(0, x)); return; }
-      manual = to; move.from = to; move.t += dur * 1000; move.i++;
-      if (move.i >= move.steps.length) { move = null; return; }
+      const [to, dur, f] = move.steps[move.i], x = (now - move.t) / 1000 / dur, k = f(Math.min(1, Math.max(0, x)));
+      for (const key in to) st[key] = move.from[key] + (to[key] - move.from[key]) * k;
+      manual = st.m;
+      if (x < 1) return;
+      Object.assign(move.from, st); move.t += dur * 1000; move.i++;
+      if (move.i >= move.steps.length) { move = null; stage.querySelector('.m3d-btn').disabled = false; return; }
     }
   }
 
@@ -281,6 +340,7 @@ async function start(stage, status) {
     const el = now - t0 - paused;
     stepMove(now);
     if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
+    if (hands) { model.updateMatrixWorld(); hands.set(st.m, st.h, st.o); }
     if (!reduce) {
       if (manual === null) pose(el / anim.dur);
       if (!touched) place(SWAY * Math.sin(el / 16000 * Math.PI * 2));
