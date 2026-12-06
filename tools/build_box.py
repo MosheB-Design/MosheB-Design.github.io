@@ -55,9 +55,15 @@ body = trimesh.util.concatenate([
 ])
 lid = slab(T * 0.3, W - T * 0.3, -T, 0, 0, LT)                       # own frame: hinge = x axis, along +z
 front = slab(T * 0.3, W - T * 0.3, -T, 0, 0, FP)                      # own frame: hinge = x axis, along +z
-TABB = 7.2 * MM                                # the part of the tab that stays in the slot (through the board)
-tab = slab(W / 2 - TABW / 2, W / 2 + TABW / 2, -T, 0, 0, TABB)          # own frame: hinge at the end of the front panel
-flap = slab(W / 2 - TABW / 2, W / 2 + TABW / 2, -T, 0, 0, TAB - TABB)   # the rest: inside, it folds back flat, as it was creased
+# the tab is board, not a rigid plate: it is made of short strips that bend one after another, so that it can curve
+NSEG = 10; LSEG = TAB / NSEG
+tab = slab(W / 2 - TABW / 2, W / 2 + TABW / 2, -T, 0, 0, LSEG + 0.8 * MM)          # own frame: hinge at its rear edge;
+tab_b = slab(W / 2 - TABW / 2 + 0.05 * MM, W / 2 + TABW / 2 - 0.05 * MM, -T + 0.05 * MM, -0.05 * MM, 0, LSEG + 0.8 * MM)
+# each strip runs a little into the next (no gaps where the tab bends); every other one is a hair thinner, so the
+# overlapping faces do not flicker
+# in the end the whole tab lies flat again on the inside of the bottom; it curves up through the slot to get there
+# (angle of each strip: 0 = flat, pointing forward; -x = rising)
+_CURVE = np.radians([62, 62, 58, 48, 34, 18, 6, 0, 0, 0])
 FRONT_H = np.array([0, 0, LT])               # front-panel hinge in the lid frame
 
 # side ears of the lid: trapezoid flaps hinged on the long edges of the top panel; closed they fold down inside the
@@ -121,12 +127,12 @@ def frames(t):
     k = timeline(t, s)
     a = OPEN * np.clip(k, 0, 1) + (A_GAP - OPEN) * np.clip(k - 1, 0, 1)    # down the back, but not against it yet
     b = np.pi / 2 * (1 - np.clip(k, 0, 1))
-    fold = 0.0; f2 = PHI_S if k >= 3 else 0.0
+    fold = 0.0; f2 = 1.0 if k >= 3 else 0.0
     if 2 < k < K1:                            # the front panel folds in under the slot while the tab is creased square
         f = ease((k - 2) / (K1 - 2)); b = B_GAP * f; fold = F_GAP * f
     elif k >= K1:                             # pushed straight up into the slot; the lid closes onto the back
         sp = np.clip((k - K1) / (3 - K1), 0, 1); a, b, fold = path_pose(min(1.0, sp / 0.85))
-        f2 = PHI_S * ease((sp - 0.85) / 0.15)       # once in, the tab goes back to lying flat, on the inside of the bottom
+        f2 = ease((sp - 0.85) / 0.15)               # once in, the tab bends back flat, on the inside of the bottom
     tip = PHI * np.clip(k - 3, 0, 1)
     front_pt = np.array([0, 0, D])
     Rb = rx(tip); pb = front_pt - Rb.apply(front_pt)
@@ -139,11 +145,13 @@ def frames(t):
     Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1)) + fold); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
-    Rt2 = Rt * rx(f2); pt2 = Rt.apply([0, 0, TABB]) + pt
-    return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt), (Rt2, pt2)]
+    segs = []; p = pt
+    for i in range(NSEG):                     # each strip: the tab's angle, bent toward its place on the curve
+        d = f2 * (-_CURVE[i] + PHI_S); Ri = Rt * rx(d); segs.append((Ri, p)); p = Ri.apply([0, 0, LSEG]) + p
+    return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr)] + segs
 
 def export(name):
-    meshes = [body, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R, tab, flap]
+    meshes = [body, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R] + [tab if i % 2 == 0 else tab_b for i in range(NSEG)]
     cents = [m.vertices.mean(0) for m in meshes]
     sc = trimesh.Scene()
     for k, m in enumerate(meshes):
