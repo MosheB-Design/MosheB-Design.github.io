@@ -1,6 +1,6 @@
 """Two gloved hands (and the sleeves of the forearms) that press the lamp's shell, as in the video of the real lamp:
-they come in from the left and right, palms down, and press the left and right of the top edge with their fingertips;
-the forearms stay out to the sides, toward the viewer, so the lamp stays in view.
+they come in from the left and right and take the top edge between the index and middle fingers (over the top) and
+the thumb (on the front); the forearms stay out to the sides, toward the viewer, so the lamp stays in view.
 
 The right hand is the rigged WebXR "generic-hand" (tools/third_party, MIT); tools/hand_pose.py bends its fingers and bakes
 the pose; the left hand is its mirror image. Built in the lamp model's own frame, at the moment of contact with the shell up; the page moves it down
@@ -42,9 +42,9 @@ def sd_shell(P, dy=0.0):
 # ---------- the posed hand, in its own frame: a toward the fingers, t toward the thumb, n out of the palm ----------
 _e = lambda k, d: float(os.environ.get(k, d))
 def _fl(k, d): return [float(x) for x in os.environ.get(k, d).split(',')]
-K1, K2 = _e('K1', 20), _e('K2', 20)            # bend of the fingers at the knuckles and the middle joints
-FLEX = {'index': [K1, K2, K2 * .4], 'middle': [K1, K2, K2 * .4], 'ring': [K1 + 3, K2 + 2, K2 * .45],
-        'pinky': [K1 + 4, K2 + 3, K2 * .5], 'thumb': [0, 10, 10], 'thumb_out': _e('THUMB_OUT', -20),
+K1, K2, TH = _e('K1', 46), _e('K2', 79.7), _e('TH', -0.6)   # bend at the knuckles and middle joints; the thumb's bend
+FLEX = {'index': [K1, K2, K2 * .4], 'middle': [K1, K2, K2 * .4], 'ring': [K1 + 8, K2 + 10, K2 * .5],
+        'pinky': [K1 + 14, K2 + 16, K2 * .6], 'thumb': [TH * .4, TH, TH * .6], 'thumb_out': _e('THUMB_OUT', 11.5),
         'index_spread': 2, 'pinky_spread': -4}
 _v, FACES, _P = hand_pose.pose(FLEX)
 _w = _P[0]
@@ -53,22 +53,23 @@ HJ = np.stack([-(_P[:, 1] - _w[1]), -(_P[:, 2] - _w[2]), -(_P[:, 0] - _w[0])], 1
 
 # ---------- pose in the lamp frame ----------
 # as in the video of the real lamp being switched on: the person stands in front, where the viewer is; both hands come
-# in from the left and right, palms down, and press the left and right of the top edge with their fingertips. The
-# wrists and forearms stay out to the sides and toward the viewer, so the lamp stays in view.
+# in from the left and right and take the top edge between the fingers and the thumb: the index and middle fingers
+# over the top toward the back, the thumb on the front of the edge. The forearms stay out to the sides, toward the
+# viewer, so the lamp stays in view.
 Y = np.array([0, 1., 0])
 F = unit([0.4, 0, 1.0])                        # toward the viewer (the page's data-view, level)
 RT = np.cross(Y, F)                            # the viewer's right
-PHI = np.radians(_e('PHI', 79.9))                # how far round from the front each hand presses
+PHI = np.radians(_e('PHI', 97.7))               # how far round from the front each hand takes the edge
 ER = unit(F * np.cos(PHI) + RT * np.sin(PHI))  # the right hand: on the viewer's right
-A = unit(-ER * _e('AR', 0.798) - F * _e('AF', 0.218) - Y * _e('AY', 0.0))   # fingers: in toward the lamp, a little back, down
-N0 = unit(-Y + ER * _e('NR', 0.0)); N = unit(N0 - (N0 @ A) * A)          # palm down
-T = np.cross(A, N)                             # right hand (thumb side = A x N): toward the viewer
+A = unit(-F * _e('AF', 0.263) - ER * _e('AR', 0.578) - Y * _e('AY', -0.138))   # fingers: in over the edge, a little back
+N0 = unit(-Y + ER * _e('NR', -0.017)); N = unit(N0 - (N0 @ A) * A)              # palm down
+T = np.cross(A, N)                             # right hand (thumb side = A x N): toward the middle and the viewer
 M = np.stack([A, T, N], 1)
-FA = unit(-A + F * _e('FA_F', -0.15) + Y * _e('FA_UP', 0.05))   # the forearm: straight back out from the wrist, toward the viewer
-E = np.array([C[0], TOP, C[1]]) + ER * _e('ER_', 0.093) + Y * _e('EY', 0.0)
-TIPS = HJ[[9, 14, 19]].mean(0)                 # the fingertips go on the top edge
+FA = unit(-A + F * _e('FA_F', 0.0) + Y * _e('FA_UP', 0.05))   # the forearm: straight back out from the wrist
+E = np.array([C[0], TOP, C[1]]) + ER * 0.09
+GRIP = HJ[[9, 14, 4]].mean(0)                  # the index and middle fingertips and the thumb tip go round the edge
 PALM = HJ[[5, 10, 15, 20, 0]].mean(0)
-W0 = E - M @ TIPS - N * 0.06
+W0 = E - M @ GRIP - N * 0.06
 
 def world(o, L=HV): return o + L @ M.T
 
