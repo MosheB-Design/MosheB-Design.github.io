@@ -65,7 +65,7 @@ body = trimesh.util.concatenate([
     slab(0, W, 0, T, 0, ZS0), slab(0, W, 0, T, ZS1, D),                                                  # outer layer, with the strip cut
     slab(T, W - T, Y2, Y3, T, SZ0), slab(T, SX0, Y2, Y3, SZ0, SZ1), slab(SX1, W - T, Y2, Y3, SZ0, SZ1),  # middle layer,
     slab(T, W - T, Y2, Y3, SZ1, ZI),                                                                     # with the pocket
-    slab(T, W - T, Y3, Y3 + T, T, ZI),                                                                   # top layer: flat
+    slab(T, W - T, Y3, Y3 + T, T, D - T),                                                                # top layer: flat, all the way to the front wall
     slab(0, W, 0, H, 0, T),                  # back
     slab(0, W, 0, LY0, D - T, D), slab(0, W, LY1, LIP, D - T, D),         # front lip, around the front slot
     slab(0, QX0, LY0, LY1, D - T, D), slab(QX1, W, LY0, LY1, D - T, D),
