@@ -282,8 +282,9 @@ async function start(stage, status) {
     btn.addEventListener('click', () => {
       if (move) return;                                   // one press at a time: the button waits for the movement to end
       const H = !!hands;
-      // down to the bottom and on; it comes back up a little to where it catches, and the hands let go
-      if (!locked) run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ g: 1 }, 0.15, ease], [{ m: LATCH }, 0.3, easeOut],
+      // down, gathering speed, to the bottom, where it lights at once; it comes back up a little to where it catches, and the hands let go
+      if (!locked) run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 0.88 }, 0.5, x => x * x], [{ m: 1, g: 1 }, 0.035, x => x],
+                        [{ m: LATCH }, 0.3, easeOut],
                         ...(H ? [[{ h: 0 }, 0.15, ease], [{ h: 1 }, 0.8, easeIn]] : [])]);
       // pushed down from where it caught to the bottom (seen), held a moment, then it lets go, goes off and springs up
       else run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.4, ease], [{}, 0.15, ease], [{ g: 0 }, 0.12, ease],
