@@ -365,9 +365,9 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 }
 
 /* looping 3D animations on project pages (bike, brush, USB case) */
-.m3d-sec { max-width: var(--max); margin: 0 auto; padding: 40px 32px 8px; }
-.m3d-sec .lab { font-size: 15px; font-weight: 700; color: var(--ochre-text); margin: 0 0 6px; }
-.m3d-sec .lead { font-size: 24px; font-weight: 700; line-height: 1.35; margin: 0; }
+.m3d-sec, .demo-sec { max-width: var(--max); margin: 0 auto; padding: 40px 32px 8px; }
+.m3d-sec .lab, .demo-sec .lab { font-size: 15px; font-weight: 700; color: var(--ochre-text); margin: 0 0 6px; }
+.m3d-sec .lead, .demo-sec .lead { font-size: 24px; font-weight: 700; line-height: 1.35; margin: 0; }
 .m3d-box { background: var(--panel); padding: 16px; margin-top: 20px; }
 .m3d { position: relative; height: clamp(320px, 42vw, 520px); cursor: grab; touch-action: pan-y; }
 .m3d:active { cursor: grabbing; }
@@ -379,7 +379,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 .demo-vid { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #ece8e2; }
 @media (max-width: 899px) {
   .m3d-sec { padding: 32px 0 8px; }
-  .m3d-sec .lead { font-size: 20px; }
+  .m3d-sec .lead, .demo-sec .lead { font-size: 20px; }
   .m3d-box { padding: 10px; }
   .m3d { height: 360px; }
 }
