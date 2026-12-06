@@ -39,6 +39,10 @@ def pose(flex):
     """flex: {finger: [angle at each joint in degrees, from the knuckle out], ...; finger+'_spread': degrees}.
     Positive angles bend the finger toward the palm (around the joint's own x axis). Returns vertices, faces, joint positions."""
     R = [r.copy() for r, _ in REST]; P = [p.copy() for _, p in REST]
+    ts = flex.get('thumb_spread', 0)           # the whole thumb swung away from the index finger, in the plane of the palm
+    if ts:
+        Q = _rot(np.array([1., 0, 0]), np.radians(ts)); c = P[1].copy()
+        for m in CHAINS['thumb']: R[m] = Q @ R[m]; P[m] = c + Q @ (P[m] - c)
     to = flex.get('thumb_out', 0)              # the whole thumb swung back from in front of the palm (around the hand's long axis)
     if to:
         Q = _rot(np.array([0., 1, 0]), np.radians(to)); c = P[1].copy()
