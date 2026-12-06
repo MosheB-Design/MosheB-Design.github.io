@@ -162,7 +162,7 @@ async function start(stage, status) {
       const right = new THREE.Vector3(0, 1, 0).cross(v).normalize(), up = v.clone().cross(right).normalize();
       for (const k of corners) d = Math.max(d, k.dot(v) + Math.abs(k.dot(right)) / th, k.dot(v) + Math.abs(k.dot(up)) / tv);
     }
-    return d * 1.06;
+    return d * 1.06 / (+stage.dataset.zoom || 1);   // data-zoom: closer, where the full sweep box is more than the model needs
   }
   // own drag handling, like the FLATFOLD chair: a swipe that starts up or down scrolls the page and leaves the model alone
   // (touch-action pan-y). A drag that starts sideways grabs the model; from then on the same drag also tilts it up and down.
@@ -198,6 +198,10 @@ async function start(stage, status) {
     sph.phi = Math.max(0.12, Math.min(Math.PI - 0.12, sph.phi - p));   // tilt: drag down to look from above
     camera.position.copy(c).add(new THREE.Vector3().setFromSpherical(sph).multiplyScalar(dist));
     camera.lookAt(c);
+    // data-lift: moves the camera up (+) or down (-), in half frame heights, to centre a movement that is not centred
+    const lift = +stage.dataset.lift || 0;
+    if (lift) { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(lift * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+      camera.position.add(up); camera.lookAt(c.clone().add(up)); }
   }
 
   let dist = 1;
