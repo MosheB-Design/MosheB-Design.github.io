@@ -42,12 +42,11 @@ PHI = np.arctan2(-E[1], D)                    # forward tip that puts the fold l
 
 # real slots cut through the board (not painted on): one in the bottom for the stand, one at the base of the front lip
 SX0, SX1 = W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM
-SZ0, SZ1 = SLOT_Z - 0.5 * MM, SLOT_Z + 6.1 * MM   # an ordinary slot
-LIPL = 22 * MM; ZH = SZ1 + LIPL                  # the board just ahead of the slot gives: it bends up a little as the tab goes in
+SZ0, SZ1 = SLOT_Z - 0.3 * MM, SLOT_Z + 6.3 * MM   # a plain slot, cut for the tab going in in line with the panel (58 deg)
 LY0, LY1 = T, 2 * T + 1 * MM                 # the closed tab enters the lip just above the bottom
 body = trimesh.util.concatenate([
-    slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, ZH, D),                    # bottom, around the slot and the board just ahead of it
-    slab(0, SX0, 0, T, SZ0, ZH), slab(SX1, W, 0, T, SZ0, ZH),
+    slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, SZ1, D),                   # bottom, around the slot
+    slab(0, SX0, 0, T, SZ0, SZ1), slab(SX1, W, 0, T, SZ0, SZ1),
     slab(0, W, 0, H, 0, T),                  # back
     slab(0, W, 0, LY0, D - T, D), slab(0, W, LY1, LIP, D - T, D),         # front lip, around the front slot
     slab(0, SX0, LY0, LY1, D - T, D), slab(SX1, W, LY0, LY1, D - T, D),
@@ -56,7 +55,6 @@ body = trimesh.util.concatenate([
 ])
 lid = slab(T * 0.3, W - T * 0.3, -T, 0, 0, LT)                       # own frame: hinge = x axis, along +z
 front = slab(T * 0.3, W - T * 0.3, -T, 0, 0, FP)                      # own frame: hinge = x axis, along +z
-lip = slab(SX0, SX1, 0, T, SZ1, ZH)                                    # own frame = box frame; bends about its front edge
 tab = slab(W / 2 - TABW / 2, W / 2 + TABW / 2, -T, 0, 0, TAB)           # own frame: hinge at the end of the front panel
 FRONT_H = np.array([0, 0, LT])               # front-panel hinge in the lid frame
 
@@ -89,27 +87,32 @@ from scipy.optimize import fsolve
 def _end(a, b):
     Rl = rx(a); Rf = Rl * rx(b); return Rf.apply([0, 0, FP]) + Rl.apply(FRONT_H) + HINGE
 _S = _end(A_DOWN, B_STAND)                    # the front panel's end, at the slot
-# the tab is creased flat, parallel to the bottom (its angle is a + b + fold; 0 = flat, pointing forward), pressed against
-# the outside of the bottom and slid forward until its crease is at the slot; then it tips up a little into the slot, and the
-# board just ahead of the slot is pushed up by it. The lid, a little off the back wall, comes against it at the end.
-SL = 18 * MM; BETA = 10
-_KS = np.array([(0.0, _S[2] - SL, -12 * MM, 0), (0.2, _S[2] - SL, 0, 0), (0.72, _S[2], 0, 0), (1.0, _S[2], 0, BETA)])
-def _crease(s): return np.array([0, np.interp(s, _KS[:, 0], _KS[:, 2]), np.interp(s, _KS[:, 0], _KS[:, 1])])
-_sp = np.linspace(0, 1, 61); _ab = np.zeros((61, 2)); _g = [A_DOWN, B_STAND]
-for i in range(60, -1, -1):
-    _g = fsolve(lambda x: (_end(*x) - _crease(_sp[i]))[1:], _g, xtol=1e-12); _ab[i] = _g
+# the tab is creased flat, parallel to the bottom, and pressed against the outside of the bottom; it slides forward until
+# its tip is at the slot, opens back out in line with the panel while its tip stays at the slot, and is pushed in along its
+# own axis. The lid hangs a little off the back wall all along and comes against it only as the tab goes home.
+# path: crease position and the tab's own angle (a + b + fold; 0 = flat pointing forward, -PHI_S = in line with the slot)
+PHI_S = np.arctan2(-E[1], SLOT_Z)              # the panel's (and the slot's) angle to the bottom in the stand
+DIR = np.array([0, np.sin(PHI_S), np.cos(PHI_S)])
+SL = 8 * MM
+def _path(s):
+    tipz = _S[2]
+    if s < 0.15:                               # coming up under the bottom, flat
+        f = s / 0.15; return np.array([0, -10 * MM * (1 - f), tipz - TAB - SL]), 0.0
+    if s < 0.45:                               # pressed flat against it, sliding forward to the slot
+        f = (s - 0.15) / 0.3; return np.array([0, 0, tipz - TAB - SL * (1 - f)]), 0.0
+    if s < 0.7:                                # the tip stays at the slot, the tab opens out in line with it
+        ph = PHI_S * (s - 0.45) / 0.25; return np.array([0, 0, tipz]) - TAB * np.array([0, np.sin(ph), np.cos(ph)]), -ph
+    u = TAB * (1 - (s - 0.7) / 0.3)            # pushed in along its axis
+    return _S - u * DIR, -PHI_S
+_sp = np.linspace(0, 1, 121); _ab = np.zeros((121, 2)); _g = [A_DOWN, B_STAND]
+for i in range(120, -1, -1):
+    _g = fsolve(lambda x: (_end(*x) - _path(_sp[i])[0])[1:], _g, xtol=1e-12); _ab[i] = _g
 def path_pose(s):
     a, b = np.interp(s, _sp, _ab[:, 0]), np.interp(s, _sp, _ab[:, 1])
-    return a, b, (-np.radians(np.interp(s, _KS[:, 0], _KS[:, 3])) - a - b + np.pi) % (2 * np.pi) - np.pi
+    th = np.interp(s, _sp, [_path(x)[1] for x in _sp])
+    return a, b, (th - a - b + np.pi) % (2 * np.pi) - np.pi
 A_GAP, B_GAP, F_GAP = path_pose(0)
 K1 = 2.4
-_TP = np.array([[0, 0, z] for z in np.linspace(0, TAB, 16)] + [[0, -T, z] for z in np.linspace(0, TAB, 16)])
-def lip_angle(a, b, fold):
-    """how far the board ahead of the slot is bent up so that it rides on the tab (box frame, before tipping)"""
-    Rl = rx(a); Rf = Rl * rx(b); pf = Rl.apply(FRONT_H) + HINGE; Rt = Rf * rx(fold); P = Rt.apply(_TP) + Rf.apply([0, 0, FP]) + pf
-    m = (P[:, 2] > SZ1) & (P[:, 2] < ZH) & (P[:, 1] > -0.2 * MM)
-    if not m.any(): return 0.0
-    return max(0.0, float(np.max(np.arctan2(P[m, 1] + 0.3 * MM, ZH - P[m, 2]))))
 def frames(t):
     # 0 closed | 1 open as a box | hold | 2 lid down the back | 3 front panel folds in, tab in the slot | 4 box tips
     s = [(0.8, 0), (1.4, 1), (1.0, 1), (1.8, 2), (2.4, 3), (1.3, 4), (2.2, 4), (1.3, 3), (2.0, 2), (1.8, 1), (0.6, 1), (1.4, 0)]
@@ -133,12 +136,10 @@ def frames(t):
     Rt = Rf * rx(np.pi / 2 * (1 - np.clip(k, 0, 1)) + fold); pt = Rf.apply([0, 0, FP]) + pf      # into the front slot / straight
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
-    g = lip_angle(a, b, fold) if k > 2 else 0.0
-    hz = np.array([0, T, ZH]); Rp = Rb * rx(g); pp = Rb.apply(hz - rx(g).apply(hz)) + pb
-    return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt), (Rp, pp)]
+    return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr), (Rt, pt)]
 
 def export(name):
-    meshes = [body, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R, tab, lip]
+    meshes = [body, lid, front, EAR_L, EAR_R, FEAR_L, FEAR_R, tab]
     cents = [m.vertices.mean(0) for m in meshes]
     sc = trimesh.Scene()
     for k, m in enumerate(meshes):
