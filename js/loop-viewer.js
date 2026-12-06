@@ -132,23 +132,27 @@ async function start(stage, status) {
     }
   }
 
-  // optional anim.hands: a gloved hand (and the sleeve of its forearm) that comes in, presses the model and leaves, as
-  // the real lamp is worked. { src: its glb, next to the model, made in the model's frame at the moment it touches
-  // the part; part: the part it presses (it goes down with it); away: the way it comes from and leaves, along the arm }
+  // optional anim.hands: gloved hands (and the sleeves of their forearms) that come in, press the model and leave, as
+  // the real lamp is worked. { src: their glb, next to the model, made in the model's frame at the moment they touch
+  // the part; part: the part they press (they go down with it); away: the way each comes from and leaves, along its
+  // arm: [x, y, z] for all, or { r: [...], l: [...] } by the end of the mesh names (glove_r, sleeve_l ...) }
   let hands = null;
   if (anim.hands && anim.press) {
     const H = anim.hands;
     const hg = await new GLTFLoader().loadAsync(new URL(H.src, new URL(stage.dataset.src, location.href)).href);
     const glove = new THREE.MeshStandardMaterial({ color: 0x7d776f, roughness: 0.95 }),
           sleeve = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.85 });
-    const arm = new THREE.Group();
-    hg.scene.traverse(o => { if (o.isMesh) { const m = o.clone(); m.material = o.name === 'sleeve' ? sleeve : glove;
-      m.geometry.computeVertexNormals(); arm.add(m); } });
-    const shell = parts.find(p => p.mesh.name === H.part).mesh, away = new THREE.Vector3(...H.away);
+    const arm = new THREE.Group(), groups = {};
+    hg.scene.traverse(o => { if (!o.isMesh) return;
+      const side = Array.isArray(H.away) ? '' : o.name.split('_').pop();
+      if (!groups[side]) { groups[side] = new THREE.Group(); groups[side].userData.away = new THREE.Vector3(...(side ? H.away[side] : H.away)); arm.add(groups[side]); }
+      const m = o.clone(); m.material = o.name.startsWith('sleeve') ? sleeve : glove;
+      m.geometry.computeVertexNormals(); groups[side].add(m); });
+    const shell = parts.find(p => p.mesh.name === H.part).mesh;
     let y0 = null;
     hands = { arm, set(m0, h) {      // h: 0 = touching .. 1 = gone, back along the arm and out of the picture
       if (y0 === null) y0 = shell.position.y;
-      arm.position.copy(away).multiplyScalar(h * 0.5); arm.position.y += shell.position.y - y0;
+      for (const g of arm.children) { g.position.copy(g.userData.away).multiplyScalar(h * 0.5); g.position.y += shell.position.y - y0; }
       arm.visible = h < 0.98;
     } };
   }
