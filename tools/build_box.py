@@ -43,10 +43,20 @@ PHI = np.arctan2(-E[1], D)                    # forward tip that puts the fold l
 # real slots cut through the board (not painted on): one in the bottom for the stand, one at the base of the front lip
 SX0, SX1 = W / 2 - TABW / 2 - 2 * MM, W / 2 + TABW / 2 + 2 * MM
 SZ0, SZ1 = SLOT_Z - 0.3 * MM, SLOT_Z + 6.3 * MM   # a plain slot, cut for the tab going in in line with the panel (58 deg)
-LY0, LY1 = T, 2 * T + 1 * MM                 # the closed tab enters the lip just above the bottom
+LY0, LY1 = T, 2 * T + 1 * MM
+PG = 0.6 * MM                                   # the pocket is the tab's thickness plus a little
+PX0, PX1 = SX0, SX1
+PZ0, PZ1 = SZ0 - 1 * MM, SLOT_Z + 19 * MM                 # the closed tab enters the lip just above the bottom
 body = trimesh.util.concatenate([
     slab(0, W, 0, T, 0, SZ0), slab(0, W, 0, T, SZ1, D),                   # bottom, around the slot
     slab(0, SX0, 0, T, SZ0, SZ1), slab(SX1, W, 0, T, SZ0, SZ1),
+    # inner layer of the bottom (the slot is only in the outer one); over the slot and ahead of it, a pocket between the
+    # two layers takes the tab, so nothing comes through to the shoes' side
+    slab(T, W - T, T, 2 * T, T, PZ0), slab(T, W - T, T, 2 * T, PZ1, D - T - TAB - 3 * MM),
+    slab(T, PX0, T, 2 * T, PZ0, PZ1), slab(PX1, W - T, T, 2 * T, PZ0, PZ1),
+    slab(PX0, PX1, 2 * T + PG, 3 * T + PG, PZ0, PZ1),                     # the pocket's roof: the inner layer, pushed up a little
+    slab(PX0 - 1 * MM, PX0, T, 3 * T + PG, PZ0, PZ1), slab(PX1, PX1 + 1 * MM, T, 3 * T + PG, PZ0, PZ1),
+    slab(PX0, PX1, T, 3 * T + PG, PZ0 - 1 * MM, PZ0), slab(PX0, PX1, T, 3 * T + PG, PZ1, PZ1 + 1 * MM),
     slab(0, W, 0, H, 0, T),                  # back
     slab(0, W, 0, LY0, D - T, D), slab(0, W, LY1, LIP, D - T, D),         # front lip, around the front slot
     slab(0, SX0, LY0, LY1, D - T, D), slab(SX1, W, LY0, LY1, D - T, D),
@@ -63,7 +73,6 @@ tab_b = slab(W / 2 - TABW / 2 + 0.05 * MM, W / 2 + TABW / 2 - 0.05 * MM, -T + 0.
 # overlapping faces do not flicker
 # in the end the whole tab lies flat again on the inside of the bottom; it curves up through the slot to get there
 # (angle of each strip: 0 = flat, pointing forward; -x = rising)
-_CURVE = np.radians([62, 62, 58, 48, 34, 18, 6, 0, 0, 0])
 FRONT_H = np.array([0, 0, LT])               # front-panel hinge in the lid frame
 
 # side ears of the lid: trapezoid flaps hinged on the long edges of the top panel; closed they fold down inside the
@@ -102,16 +111,19 @@ _S = _end(A_DOWN, B_STAND)                    # the front panel's end, at the sl
 PHI_S = np.arctan2(-E[1], SLOT_Z)              # the panel's (and the slot's) angle to the bottom in the stand
 DIR = np.array([0, np.sin(PHI_S), np.cos(PHI_S)])
 SL = 8 * MM
+# the tab's upper face follows a rail: flat under the bottom, curving up through the slot, flat in the pocket
+Z0 = _S[2]; DC = 5.5 * MM; HP = 2 * T + 0.25 * MM
+def _rail_y(z): x = np.clip((z - Z0) / DC, 0, 1); return HP * x * x * (3 - 2 * x)
+_rz = np.linspace(Z0 - 60 * MM, Z0 + 40 * MM, 4001); _ry = _rail_y(_rz)
+_rs = np.concatenate([[0], np.cumsum(np.hypot(np.diff(_rz), np.diff(_ry)))]); _rs -= np.interp(Z0, _rz, _rs)
+def rail(s): return np.array([0, np.interp(s, _rs, _ry), np.interp(s, _rs, _rz)])     # point at arclength s (0 = curve start)
+SL = TAB + 3 * MM
 def _path(s):
-    tipz = _S[2]
-    if s < 0.15:                               # coming up under the bottom, flat
-        f = s / 0.15; return np.array([0, -10 * MM * (1 - f), tipz - TAB - SL]), 0.0
-    if s < 0.45:                               # pressed flat against it, sliding forward to the slot
-        f = (s - 0.15) / 0.3; return np.array([0, 0, tipz - TAB - SL * (1 - f)]), 0.0
-    if s < 0.7:                                # the tip stays at the slot, the tab opens out in line with it
-        ph = PHI_S * (s - 0.45) / 0.25; return np.array([0, 0, tipz]) - TAB * np.array([0, np.sin(ph), np.cos(ph)]), -ph
-    u = TAB * (1 - (s - 0.7) / 0.3)            # pushed in along its axis
-    return _S - u * DIR, -PHI_S
+    """crease position along the way: coming up under the bottom | pressed flat against it and pushed forward along the rail"""
+    if s < 0.15:
+        f = s / 0.15; return np.array([0, -10 * MM * (1 - f), Z0 - SL]), 0.0
+    return rail(-SL * (1 - (s - 0.15) / 0.85)), 0.0
+def crease_s(s): return -SL * (1 - np.clip((s - 0.15) / 0.85, 0, 1))
 _sp = np.linspace(0, 1, 121); _ab = np.zeros((121, 2)); _g = [A_DOWN, B_STAND]
 for i in range(120, -1, -1):
     _g = fsolve(lambda x: (_end(*x) - _path(_sp[i])[0])[1:], _g, xtol=1e-12); _ab[i] = _g
@@ -127,12 +139,11 @@ def frames(t):
     k = timeline(t, s)
     a = OPEN * np.clip(k, 0, 1) + (A_GAP - OPEN) * np.clip(k - 1, 0, 1)    # down the back, but not against it yet
     b = np.pi / 2 * (1 - np.clip(k, 0, 1))
-    fold = 0.0; f2 = 1.0 if k >= 3 else 0.0
+    fold = 0.0; onrail = k >= 3; sc = 0.0
     if 2 < k < K1:                            # the front panel folds in under the slot while the tab is creased square
         f = ease((k - 2) / (K1 - 2)); b = B_GAP * f; fold = F_GAP * f
     elif k >= K1:                             # pushed straight up into the slot; the lid closes onto the back
-        sp = np.clip((k - K1) / (3 - K1), 0, 1); a, b, fold = path_pose(min(1.0, sp / 0.85))
-        f2 = ease((sp - 0.85) / 0.15)               # once in, the tab bends back flat, on the inside of the bottom
+        sp = np.clip((k - K1) / (3 - K1), 0, 1); a, b, fold = path_pose(sp); onrail = sp >= 0.15; sc = crease_s(sp)
     tip = PHI * np.clip(k - 3, 0, 1)
     front_pt = np.array([0, 0, D])
     Rb = rx(tip); pb = front_pt - Rb.apply(front_pt)
@@ -146,8 +157,12 @@ def frames(t):
     Rfl = Rf; pfl = Rf.apply(FEAR_HL) + pf
     Rfr = Rf; pfr = Rf.apply(FEAR_HR) + pf
     segs = []; p = pt
-    for i in range(NSEG):                     # each strip: the tab's angle, bent toward its place on the curve
-        d = f2 * (-_CURVE[i] + PHI_S); Ri = Rt * rx(d); segs.append((Ri, p)); p = Ri.apply([0, 0, LSEG]) + p
+    for i in range(NSEG):                     # each strip: straight on from the crease, or, on the rail, from point to point
+        if onrail:
+            q0, q1 = rail(sc + i * LSEG), rail(sc + (i + 1) * LSEG); d = q1 - q0
+            Ri = Rb * rx(-np.arctan2(d[1], d[2])); segs.append((Ri, Rb.apply(q0) + pb))
+        else:
+            segs.append((Rt, p)); p = Rt.apply([0, 0, LSEG]) + p
     return [(Rb, pb), (Rl, pl), (Rf, pf), (Rel, pel), (Rer, per), (Rfl, pfl), (Rfr, pfr)] + segs
 
 def export(name):
