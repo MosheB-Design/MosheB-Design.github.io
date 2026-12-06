@@ -117,7 +117,7 @@ async function start(stage, status) {
   }
 
   const N = parts[0].P.length;
-  function pose(t) {                       // t in [0, 1): loops back to the first frame
+  function pose(t, light) {                // t in [0, 1): loops back to the first frame; light: the glow (0..1) instead of the loop's
     const x = ((t % 1) + 1) % 1 * N, k = Math.floor(x) % N, k2 = (k + 1) % N, f = x - Math.floor(x);
     for (const p of parts) {
       p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
@@ -125,7 +125,7 @@ async function start(stage, status) {
       if (p.S) p.mesh.scale.lerpVectors(p.S[k], p.S[k2], f);
     }
     if (glowMat) {
-      const g = glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
+      const g = light ?? glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
       glowMat.emissiveIntensity = g * (glow.emissive ?? 1.5);
       for (const l of glowLights) l.intensity = g * (glow.power ?? 0.01);
       if (bloomPass) bloomPass.strength = g * (glow.bloom.strength ?? 1);
@@ -247,11 +247,12 @@ async function start(stage, status) {
 
   // optional anim.press: [loop time up, loop time all the way down]. A button works the model like a push latch (the
   // lamp: like a handle-less kitchen door): the first press takes it all the way down, where it catches and stays
-  // (locked and lit); the next press pushes it down a little more, which lets go, and it springs back up.
+  // (locked and lit) a little above the bottom; the next press pushes it down to the bottom again, which lets go, and
+  // it springs back up.
   // Once used, the button takes over from the loop.
   let manual = null, move = null, locked = false;
-  const st = { m: 0, h: 1 };            // travel; the hand: 0 touching .. 1 gone
-  const LATCH = 0.97;                       // where it rests when caught, just above the bottom
+  const st = { m: 0, h: 1, g: 0 };      // travel; the hand: 0 touching .. 1 gone; the light
+  const LATCH = 0.85;                       // where it rests when caught, a little above the bottom (the next press pushes it down to let go)
   const ease = x => x * x * (3 - 2 * x), easeOut = x => 1 - (1 - x) * (1 - x) * (1 - x), easeIn = x => x * x * x;
   if (anim.press) {
     if (!document.getElementById('m3d-press-css')) {
@@ -281,10 +282,12 @@ async function start(stage, status) {
     btn.addEventListener('click', () => {
       if (move) return;                                   // one press at a time: the button waits for the movement to end
       const H = !!hands;
-      if (!locked) run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ m: LATCH }, 0.14, easeOut],
-                        ...(H ? [[{ h: 0 }, 0.12, ease], [{ h: 1 }, 0.8, easeIn]] : [])]);
-      else run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.18, ease], [{ m: 0, h: H ? 0.06 : 0 }, 0.7, easeOut],
-                ...(H ? [[{ h: 1 }, 0.8, easeIn]] : [])]);
+      // down to the bottom and on; it comes back up a little to where it catches, and the hands let go
+      if (!locked) run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.6, ease], [{ g: 1 }, 0.15, ease], [{ m: LATCH }, 0.3, easeOut],
+                        ...(H ? [[{ h: 0 }, 0.15, ease], [{ h: 1 }, 0.8, easeIn]] : [])]);
+      // pushed down from where it caught to the bottom (seen), held a moment, then it lets go, goes off and springs up
+      else run([...(H ? [[{ h: 0 }, 0.8, easeOut]] : []), [{ m: 1 }, 0.4, ease], [{}, 0.15, ease], [{ g: 0 }, 0.12, ease],
+                [{ m: 0, h: H ? 0.06 : 0 }, 0.7, easeOut], ...(H ? [[{ h: 1 }, 0.8, easeIn]] : [])]);
       locked = !locked;
       label();
     });
@@ -316,7 +319,7 @@ async function start(stage, status) {
     if (!visible) return;
     const el = now - t0 - paused;
     stepMove(now);
-    if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
+    if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]), st.g);
     if (hands) hands.set(st.m, st.h);
     if (!reduce) {
       if (manual === null) pose(el / anim.dur);
