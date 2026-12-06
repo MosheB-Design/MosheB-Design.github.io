@@ -67,10 +67,10 @@ def build(path):
     s = s.replace('content="he_IL"', 'content="en_US"')
     # one level deeper: shared assets get one more "../"; pages inside /en/ keep their relative links
     if depth == 0:
-        s = re.sub(r'((?:href|src|data-src|data-anim|data-desktop|data-phone)=")(' + ASSET + ')', r'\1../\2', s)
+        s = re.sub(r'((?:href|src|poster|data-src|data-anim|data-desktop|data-phone)=")(' + ASSET + ')', r'\1../\2', s)
         s = re.sub(r'(srcset="[^"]*")', lambda m: re.sub(r'(^srcset="|, )(img/)', r'\1../\2', m.group(1)), s)
     else:
-        s = re.sub(r'((?:href|src|data-src|data-anim|data-desktop|data-phone)=")\.\./(' + ASSET + ')', r'\1../../\2', s)
+        s = re.sub(r'((?:href|src|poster|data-src|data-anim|data-desktop|data-phone)=")\.\./(' + ASSET + ')', r'\1../../\2', s)
         s = re.sub(r'(srcset="[^"]*")', lambda m: m.group(1).replace('../img/', '../../img/'), s)
     # canonical / og:url / hreflang
     page = '' if path == 'index.html' else path

@@ -375,6 +375,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 .m3d-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 15px; color: var(--ochre-text); }
 .m3d-status[hidden] { display: none; }
 .m3d-hint { margin: 10px 0 0; font-size: 13px; color: var(--ochre-text); }
+.demo-vid { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #ece8e2; }
 @media (max-width: 899px) {
   .m3d-sec { padding: 32px 0 8px; }
   .m3d-sec .lead { font-size: 20px; }
