@@ -218,40 +218,52 @@ async function start(stage, status) {
   let t0 = performance.now(), paused = 0, pausedAt = 0;
   resize();
 
-  // optional anim.press: [loop time up, loop time all the way down]. A bar on the right lets the visitor press the
-  // model down and let it up by hand (the lamp: down = locked and lit); once used, it takes over from the loop.
-  let manual = null;
+  // optional anim.press: [loop time up, loop time all the way down]. A button works the model like a push latch (the
+  // lamp: like a handle-less kitchen door): the first press takes it all the way down, where it catches and stays
+  // (locked and lit); the next press pushes it down a little more, which lets go, and it springs back up.
+  // Once used, the button takes over from the loop.
+  let manual = null, move = null, locked = false;
+  const LATCH = 0.97;                       // where it rests when caught, just above the bottom
+  const ease = x => x * x * (3 - 2 * x), easeOut = x => 1 - (1 - x) * (1 - x) * (1 - x);
   if (anim.press) {
     if (!document.getElementById('m3d-press-css')) {
       const css = document.createElement('style');
       css.id = 'm3d-press-css';
-      css.textContent = `.m3d-press{position:absolute;top:8px;bottom:8px;right:0;width:56px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--ochre-text);user-select:none}
-.m3d-press .tr{position:relative;flex:1;width:44px;cursor:pointer;touch-action:none}
-.m3d-press .tr::before{content:"";position:absolute;left:50%;top:0;bottom:0;width:4px;transform:translateX(-50%);background:currentColor;opacity:.35;border-radius:2px}
-.m3d-press .th{position:absolute;left:50%;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;background:var(--ink);border:3px solid var(--panel)}
-.m3d-press .tr:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}`;
+      css.textContent = `.m3d-btn{position:absolute;right:14px;bottom:14px;z-index:2;display:flex;align-items:center;gap:10px;padding:10px 18px 10px 12px;border:0;border-radius:999px;background:var(--ink);color:var(--panel);font:inherit;font-size:15px;font-weight:700;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.m3d-btn::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid currentColor;box-sizing:border-box;transition:background .2s}
+.m3d-btn.on::before{background:#ffc870;border-color:#ffc870}
+.m3d-btn:active{transform:scale(.96)}
+.m3d-btn:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}`;
       document.head.appendChild(css);
     }
-    // a vertical bar on the right: drag the knob down to press the lamp (locked and lit at the bottom), up to let it go
-    const wrap = document.createElement('div');
-    wrap.className = 'm3d-press';
-    wrap.innerHTML = `<span>${EN ? 'Up' : 'למעלה'}</span><div class="tr" tabindex="0" role="slider" aria-orientation="vertical"
-      aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="${EN ? 'Press the lamp down and let it up' : 'הורדה והרמה של גוף התאורה'}"><div class="th"></div></div><span>${EN ? 'Down' : 'למטה'}</span>`;
-    stage.appendChild(wrap);
-    const tr = wrap.querySelector('.tr'), th = wrap.querySelector('.th');
-    const set = v => { manual = Math.max(0, Math.min(1, v)); th.style.top = manual * 100 + '%'; tr.setAttribute('aria-valuenow', Math.round(manual * 100)); };
-    th.style.top = '0%';
-    const fromY = e => { const r = tr.getBoundingClientRect(); set((e.clientY - r.top) / r.height); };
-    let dragging = null;
-    tr.addEventListener('pointerdown', e => { dragging = e.pointerId; tr.setPointerCapture(e.pointerId); fromY(e); e.preventDefault(); });
-    tr.addEventListener('pointermove', e => { if (dragging === e.pointerId) fromY(e); });
-    const stop = e => { if (dragging === e.pointerId) dragging = null; };
-    tr.addEventListener('pointerup', stop); tr.addEventListener('pointercancel', stop);
-    tr.addEventListener('keydown', e => {
-      const k = { ArrowDown: 0.1, ArrowRight: 0.1, ArrowUp: -0.1, ArrowLeft: -0.1, End: 1, Home: -1, PageDown: 1, PageUp: -1 }[e.key];
-      if (k == null) return;
-      e.preventDefault(); set((manual ?? 0) + k);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'm3d-btn';
+    const label = () => {
+      btn.textContent = EN ? 'Press' : 'לחיצה';
+      btn.setAttribute('aria-label', locked ? (EN ? 'Press again: the lamp lets go and comes back up' : 'לחיצה נוספת: גוף התאורה משתחרר ועולה למעלה')
+                                            : (EN ? 'Press: the lamp goes down, locks and lights up' : 'לחיצה: גוף התאורה יורד, ננעל ונדלק'));
+      btn.classList.toggle('on', locked);
+    };
+    label();
+    stage.appendChild(btn);
+    // a move: list of [value, seconds to get there, easing], from the current value
+    const run = steps => { move = { from: manual ?? 0, steps, i: 0, t: performance.now() }; };
+    btn.addEventListener('click', () => {
+      if (move) return;                                   // one press at a time
+      if (!locked) { run([[1, 0.6, ease], [LATCH, 0.14, easeOut]]); locked = true; }
+      else { run([[1, 0.16, ease], [0, 0.75, easeOut]]); locked = false; }
+      label();
     });
+  }
+  function stepMove(now) {
+    if (!move) return;
+    for (;;) {
+      const [to, dur, f] = move.steps[move.i], x = (now - move.t) / 1000 / dur;
+      if (x < 1) { manual = move.from + (to - move.from) * f(Math.max(0, x)); return; }
+      manual = to; move.from = to; move.t += dur * 1000; move.i++;
+      if (move.i >= move.steps.length) { move = null; return; }
+    }
   }
 
   pose(0);
@@ -267,6 +279,7 @@ async function start(stage, status) {
   renderer.setAnimationLoop(now => {
     if (!visible) return;
     const el = now - t0 - paused;
+    stepMove(now);
     if (manual !== null) pose(anim.press[0] + manual * (anim.press[1] - anim.press[0]));
     if (!reduce) {
       if (manual === null) pose(el / anim.dur);
