@@ -11,7 +11,7 @@ usage: python3 build_zip.py <stl> <outdir>
 """
 import sys, json, numpy as np, trimesh
 from scipy.spatial.transform import Rotation as Rot
-sys.path.insert(0, '..')
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stlsplit import load, split_closed
 
 STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'

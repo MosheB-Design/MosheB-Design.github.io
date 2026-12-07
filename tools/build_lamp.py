@@ -8,7 +8,7 @@ y 113) would meet the core's top (y 76) at 37 mm, so it stops 3 mm before that, 
 """
 import sys, json, numpy as np, trimesh
 from scipy.spatial.transform import Rotation as Rot
-sys.path.insert(0, '..')
+import os; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from stlsplit import load, split_closed
 
 STL, OUT = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else '.'

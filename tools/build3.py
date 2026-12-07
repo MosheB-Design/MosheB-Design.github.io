@@ -1,8 +1,11 @@
 """Build GLB + looping keyframes for the bike, brush and USB case (units: metres; Y up)."""
 import sys, json, glob, numpy as np, trimesh
 from scipy.spatial.transform import Rotation as Rot, Slerp
-sys.path.insert(0, '..'); from stlsplit import load, split_closed
-U = '/root/.claude/uploads/d18e9f69-885e-575d-bf80-f20ecf69a084/'
+import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from stlsplit import load, split_closed
+# the source STL files are in the private repository portfolio-sources (next to this site's checkout, or SOURCES=<dir>)
+SOURCES = os.environ.get('SOURCES', os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'portfolio-sources'))
+STL = {'a60a6e87': 'bike/bike.stl', '07a1f3bf': 'brush/brush.stl', '8d0d2f95': 'usb/usb.stl'}
 OUT = sys.argv[1] if len(sys.argv) > 1 else '.'
 
 def cluster(tri, cell):
@@ -15,7 +18,7 @@ def cluster(tri, cell):
     return nv, F
 
 def parts_of(fid, decimate=None):
-    V = load(glob.glob(U + fid + '-*.STL')[0]); P = split_closed(V)
+    V = load(os.path.join(SOURCES, STL[fid])); P = split_closed(V)
     out = []
     for k, (s, e) in enumerate(P):
         tri = V[s:e] * 0.001
