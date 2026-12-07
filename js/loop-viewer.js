@@ -18,24 +18,39 @@ document.querySelectorAll('.m3d-sec').forEach(sec => {
 
   const stage = sec.querySelector('.m3d');
   const status = sec.querySelector('.m3d-status');
-  const io = new IntersectionObserver(es => {
-    if (es.some(e => e.isIntersecting)) {
-      io.disconnect();
-      start(stage, status).catch(err => {
-        status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.';
-        console.error(err);
-      });
-    }
-  }, { rootMargin: '200px' });
-  io.observe(sec);
+  // start only once the page itself has finished loading, so the 3D never slows the first screen
+  afterLoad(() => {
+    const io = new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) {
+        io.disconnect();
+        start(stage, status).catch(err => {
+          status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.';
+          console.error(err);
+        });
+      }
+    }, { rootMargin: '0px' });
+    io.observe(sec);
+  });
 });
+
+function afterLoad(fn) {
+  const idle = () => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 2000 }) : setTimeout(fn, 300));
+  if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
+}
+
+// models may be meshopt-compressed (tools: gltf-transform meshopt); the decoder loads only with three.js
+async function loader(THREE) {
+  const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+    import('three/addons/loaders/GLTFLoader.js'), import('three/addons/libs/meshopt_decoder.module.js')]);
+  return () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+}
 
 async function start(stage, status) {
   status.textContent = EN ? 'Loading model…' : 'טוען מודל…';
   const THREE = await import('three');
-  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+  const GLTFLoader = await loader(THREE);
   const [gltf, anim] = await Promise.all([
-    new GLTFLoader().loadAsync(stage.dataset.src),
+    GLTFLoader().loadAsync(stage.dataset.src),
     fetch(stage.dataset.anim).then(r => r.json()),
   ]);
 
@@ -55,10 +70,12 @@ async function start(stage, status) {
 
   // optional anim.look: a real material instead of the plain CAD look – smooth normals that keep sharp edges,
   // a physical material and soft studio reflections. { crease, roughness, metalness, clearcoat, clearcoatRoughness, env }
+  // look.baked: the creased normals are already stored in the model file (tools/bake_normals.js), so the phone
+  // doesn't compute them while the page opens
   const look = anim.look;
   let creased = null;
   if (look) {
-    creased = (await import('three/addons/utils/BufferGeometryUtils.js')).toCreasedNormals;
+    if (!look.baked) creased = (await import('three/addons/utils/BufferGeometryUtils.js')).toCreasedNormals;
     if (look.env) {
       const { RoomEnvironment } = await import('three/addons/environments/RoomEnvironment.js');
       const pm = new THREE.PMREMGenerator(renderer);
@@ -81,19 +98,24 @@ async function start(stage, status) {
   };
   const byName = Object.fromEntries(anim.parts.map(a => [a.n, a]));
   const parts = [];
-  gltf.scene.traverse(o => {
-    if (!o.isMesh || !byName[o.name]) return;
+  const meshes = [];
+  gltf.scene.traverse(o => { if (o.isMesh && byName[o.name]) meshes.push(o); });
+  meshes.forEach(o => {
     o.geometry.deleteAttribute('color');
-    if (look) o.geometry = creased(o.geometry, THREE.MathUtils.degToRad(look.crease ?? 35));
+    if (look && look.baked) { /* normals come from the file */ }
+    else if (look) o.geometry = creased(o.geometry, THREE.MathUtils.degToRad(look.crease ?? 35));
     else o.geometry.computeVertexNormals();
     o.material = matFor((anim.colors && anim.colors[o.name]) || anim.color, anim.mat && anim.mat[o.name]);
     if (o.material.transparent) o.renderOrder = 1;
     const a = byName[o.name];
-    parts.push({ mesh: o, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)),
+    // a compressed mesh keeps its dequantize transform on its own node: animate a holder around it instead
+    let obj = o;
+    if (o.position.lengthSq() || o.scale.x !== 1 || o.scale.y !== 1 || o.scale.z !== 1 || o.quaternion.w !== 1) { obj = new THREE.Group(); obj.name = o.name; obj.add(o); }
+    parts.push({ mesh: o, obj, P: a.p.map(v => new THREE.Vector3(...v)), Q: a.q.map(v => new THREE.Quaternion(...v)),
                  S: a.s && a.s.map(v => new THREE.Vector3(...v)) });   // optional per-frame scale (a cord that gets shorter)
   });
   const model = new THREE.Group();
-  parts.forEach(p => model.add(p.mesh));
+  parts.forEach(p => model.add(p.obj));
   scene.add(model);
 
   // optional anim.glow: parts that light up during the loop, like a lamp turning on.
@@ -120,9 +142,9 @@ async function start(stage, status) {
   function pose(t, light) {                // t in [0, 1): loops back to the first frame; light: the glow (0..1) instead of the loop's
     const x = ((t % 1) + 1) % 1 * N, k = Math.floor(x) % N, k2 = (k + 1) % N, f = x - Math.floor(x);
     for (const p of parts) {
-      p.mesh.position.lerpVectors(p.P[k], p.P[k2], f);
-      p.mesh.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
-      if (p.S) p.mesh.scale.lerpVectors(p.S[k], p.S[k2], f);
+      p.obj.position.lerpVectors(p.P[k], p.P[k2], f);
+      p.obj.quaternion.slerpQuaternions(p.Q[k], p.Q[k2], f);
+      if (p.S) p.obj.scale.lerpVectors(p.S[k], p.S[k2], f);
     }
     if (glowMat) {
       const g = light ?? glow.k[k] + (glow.k[k2] - glow.k[k]) * f;
@@ -139,7 +161,7 @@ async function start(stage, status) {
   let hands = null;
   if (anim.hands && anim.press) {
     const H = anim.hands;
-    const hg = await new GLTFLoader().loadAsync(new URL(H.src, new URL(stage.dataset.src, location.href)).href);
+    const hg = await GLTFLoader().loadAsync(new URL(H.src, new URL(stage.dataset.src, location.href)).href);
     const glove = new THREE.MeshStandardMaterial({ color: 0x7d776f, roughness: 0.95 }),
           sleeve = new THREE.MeshStandardMaterial({ color: 0x3a4150, roughness: 0.85 });
     const arm = new THREE.Group(), groups = {};
@@ -148,7 +170,7 @@ async function start(stage, status) {
       if (!groups[side]) { groups[side] = new THREE.Group(); groups[side].userData.away = new THREE.Vector3(...(side ? H.away[side] : H.away)); arm.add(groups[side]); }
       const m = o.clone(); m.material = o.name.startsWith('sleeve') ? sleeve : glove;
       m.geometry.computeVertexNormals(); groups[side].add(m); });
-    const shell = parts.find(p => p.mesh.name === H.part).mesh;
+    const shell = parts.find(p => p.mesh.name === H.part).obj;
     let y0 = null;
     hands = { arm, set(m0, h) {      // h: 0 = touching .. 1 = gone, back along the arm and out of the picture
       if (y0 === null) y0 = shell.position.y;

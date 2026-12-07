@@ -76,6 +76,7 @@ for i in range(N):
 _c = np.mean(rod_xz, 0); _r = np.max(np.linalg.norm(np.array(rod_xz) - _c, axis=1))
 lights = [[_c[0], 0.088, _c[1]]] + [[_c[0] + 0.62 * _r * np.cos(a), 0.088, _c[1] + 0.62 * _r * np.sin(a)] for a in np.arange(6) * np.pi / 3]
 lights = np.round(lights, 4).tolist()
+# the site's models/lamp.glb is this file after tools/bake_normals.js (normals baked + meshopt-compressed for speed)
 open(f'{OUT}/lamp.glb', 'wb').write(sc.export(file_type='glb'))
 json.dump({'loop': True, 'dur': DUR, 'color': '#222224', 'colors': {},
            'press': [round(1.2 / 6.0, 4), round(2.1 / 6.0, 4)],   # loop times: up / all the way down (for the press button on the page)

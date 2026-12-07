@@ -156,6 +156,7 @@ for i in range(N):
         anim[k]['p'].append(np.round(R.apply(cents[k]) + p, 5).tolist())
         anim[k]['q'].append(np.round(R.as_quat(), 5).tolist())
         if 's' in anim[k]: anim[k]['s'].append(np.round(s, 5).tolist())
+# the site's models/zip.glb is this file after tools/bake_normals.js (normals baked + meshopt-compressed for speed)
 open(f'{OUT}/zip.glb', 'wb').write(sc.export(file_type='glb'))
 TEAL, STEEL, BLACK = '#2f8f8e', '#c9ccd1', '#1c1c1e'
 colors = {f'zip_{n}': STEEL for n in names if 'screw' in n or 'spring' in n or n == 'axle'}

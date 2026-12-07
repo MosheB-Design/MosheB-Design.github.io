@@ -158,10 +158,15 @@ async function start() {
   });
 }
 
-const io = new IntersectionObserver(es => {
-  if (es.some(e => e.isIntersecting)) {
-    io.disconnect();
-    start().catch(err => { status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.'; console.error(err); });
-  }
-}, { rootMargin: '100px' });
-io.observe(box);
+// start only once the page itself has finished loading, so the 3D never slows the first screen
+function watch() {
+  const io = new IntersectionObserver(es => {
+    if (es.some(e => e.isIntersecting)) {
+      io.disconnect();
+      start().catch(err => { status.textContent = EN ? 'The model can’t be shown in this browser.' : 'לא ניתן להציג את המודל בדפדפן הזה.'; console.error(err); });
+    }
+  }, { rootMargin: '0px' });
+  io.observe(box);
+}
+const idle = () => (window.requestIdleCallback ? requestIdleCallback(watch, { timeout: 2000 }) : setTimeout(watch, 300));
+if (document.readyState === 'complete') idle(); else addEventListener('load', idle, { once: true });
