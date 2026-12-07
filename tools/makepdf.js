@@ -2,20 +2,16 @@
 // Each site page becomes ONE continuous PDF page (like scrolling the site), in the site's own order.
 // Usage: node makepdf.js <baseUrl> <outDir> <fold-stages.jpg> [en]
 // LOCAL=<repo dir>: serve <baseUrl> from the files on disk instead of the network (to build from a branch before it is live).
-// The 3D animations and the demo video become rows of stills from them (tools/pdf-stills/<name>-1..4.jpg).
+// The 3D models and the demo videos are left out (only FLATFOLD's 3D viewer becomes a still of its fold stages).
 const fs = require('fs');
 const { chromium } = require('playwright');
 const base = process.argv[2] || 'https://mosheb-design.github.io';
 const out = process.argv[3] || '.';
 const EN = process.argv[5] === 'en';
 const foldImg = 'data:image/jpeg;base64,' + fs.readFileSync(process.argv[4] || __dirname + '/fold-stages.jpg').toString('base64');
-const still = n => [1, 2, 3, 4].map(k => 'data:image/jpeg;base64,' + fs.readFileSync(`${__dirname}/pdf-stills/${n}-${k}.jpg`).toString('base64'));
-// page -> stills of its 3D animation; the zipper's demo video has its own
-const STILLS = { bike: still('bike'), box: still('box'), brush: still('brush'), usb: still('usb'), lamp: still('lamp'), zipper: still('zipmodel') };
-const DEMO = { zipper: still('zipdemo') };
 
 const PRINT_CSS = `
-  .top, .skip, .pn, .lb, .sw, .site-foot, .pdf-dl, .vcf-dl, .copy-btn, .m3d-hint, .m3d-btn { display: none !important; }
+  .top, .skip, .pn, .lb, .sw, .site-foot, .pdf-dl, .vcf-dl, .copy-btn, .m3d-sec, .demo-sec, .demo-fig { display: none !important; }
   * { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto !important; }
 `;
@@ -43,8 +39,7 @@ async function render(page, path, widthPx, file, scale) {
     await document.fonts.ready;
   });
   // adapt live-only parts of the site for a static document
-  const name = path.split('/').pop().replace('.html', '');
-  await page.evaluate(([foldImg, EN, STILLS, DEMO]) => {
+  await page.evaluate(([foldImg, EN]) => {
     // sideways-scrolling galleries: phone -> one image under another; wider screens -> two columns
     const narrow = window.innerWidth < 600;
     const set = (node, props) => Object.entries(props).forEach(([k, v]) => node.style.setProperty(k, v, 'important'));
@@ -63,22 +58,7 @@ async function render(page, path, widthPx, file, scale) {
       const inner = box.querySelector('.ff3d-box');
       if (inner) inner.outerHTML = '<figure class="fig" style="margin:24px 0 0"><img src="' + foldImg + '" alt="' + (EN ? 'FLATFOLD folding stages' : 'שלבי הקיפול של FLATFOLD') + '" style="width:100%;height:auto;display:block"></figure>';
     }
-    // the 3D animations and the demo video -> a row of stills (two by two on phones)
-    const grid = (imgs, alt) => '<div style="display:grid;grid-template-columns:repeat(' + (narrow ? 2 : 4) + ',1fr);gap:' + (narrow ? 8 : 12) + 'px;margin-top:' + (narrow ? 12 : 20) + 'px">' +
-      imgs.map((src, k) => '<img src="' + src + '" alt="' + alt + ' ' + (k + 1) + '" style="width:100%;height:auto;display:block">').join('') + '</div>';
-    if (STILLS) for (const sec of document.querySelectorAll('.m3d-sec')) {
-      const lab = sec.querySelector('.lab'); if (lab) lab.textContent = EN ? 'Stages from the 3D animation' : 'שלבים מתוך ההנפשה';
-      const box = sec.querySelector('.m3d-box'); if (box) box.outerHTML = grid(STILLS, EN ? 'Stage' : 'שלב');
-    }
-    if (DEMO) {
-      for (const sec of document.querySelectorAll('.demo-sec')) {
-        const lab = sec.querySelector('.lab'); if (lab) lab.textContent = EN ? 'Stages from the demo video' : 'שלבים מתוך סרטון ההדגמה';
-        const box = sec.querySelector('.m3d-box'); if (box) box.outerHTML = grid(DEMO, EN ? 'Stage' : 'שלב');
-      }
-      for (const v of document.querySelectorAll('.demo-fig video')) v.outerHTML = grid(DEMO, EN ? 'Stage' : 'שלב');
-      for (const c of document.querySelectorAll('.demo-fig figcaption')) c.textContent = (EN ? 'Stages from the demo video: ' : 'שלבים מתוך סרטון ההדגמה: ') + c.textContent;
-    }
-  }, [foldImg, EN, STILLS[name] || null, DEMO[name] || null]);
+  }, [foldImg, EN]);
   await page.waitForTimeout(300);
   // keep images sharp but the file emailable: ~scale x their displayed size
   await page.evaluate(async (scale) => {
