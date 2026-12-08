@@ -83,6 +83,8 @@ T = {
 "המנורה במהלך הלחיצה": "The lamp while pressed", "המנורה לפני הלחיצה": "The lamp before pressing", "המעמד מוכן": "The rack is ready",
 "המפרק האוניברסלי בכיסא": "The universal joint in the chair",
 "המרכז האקדמי לב | 2018–2019": "Lev Academic Center | 2018–2019", "הנדסאי עיצוב תעשייתי": "Practical Engineer in Industrial Design",
+"הנדסאי עיצוב תעשייתי, בהצטיינות": "Practical Engineer in Industrial Design, with distinction",
+"לצפייה בדיפלומה ובגיליון הציונים (PDF)": "View diploma and transcript (PDF)",
 "הסכין ביד": "The knife in hand", "הסכין עומדת בפני עצמה על קרש חיתוך": "The knife standing on its own on a cutting board",
 "העתקת כתובת האימייל": "Copy email address", "הפקק": "The cap", "הפתרון: מפרק אוניברסלי": "The solution: a universal joint",
 "הקופסה במצב מעמד נטוי": "The box as an angled rack", "הקופסה סגורה": "The box closed",

@@ -84,6 +84,8 @@ a { color: inherit; }
 .cv dl, .facts { margin: 0; }
 .cv dt, .facts dt { font-weight: 700; font-size: 16px; }
 .cv dd, .facts dd { margin: 0 0 12px; font-size: 16px; }
+.cv dd:has(+ dd) { margin-bottom: 4px; }
+.dip-link { color: var(--ochre-text); text-underline-offset: 3px; }
 
 .contact-sec { padding: 72px 0; background: var(--gold); }
 .contact-sec .lede { font-size: 20px; margin: 0 0 32px; max-width: 620px; }

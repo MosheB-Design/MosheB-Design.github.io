@@ -123,6 +123,7 @@ def add_switch_to_hebrew(path):
     s = re.sub(r'<link rel="alternate" hreflang="[^"]*" href="[^"]*">', '', s)
     s = s.replace('<link rel="preconnect"', f'<link rel="alternate" hreflang="he" href="{SITE}/{page}"><link rel="alternate" hreflang="en" href="{SITE}/en/{page}">\n<link rel="preconnect"', 1)
     s = s.replace('\n\n<link rel="preconnect"', '\n<link rel="preconnect"')
+    s = re.sub(r'\n(?:[ \t]*\n)+(?=<link rel="alternate")', '\n', s)   # no blank lines piling up on each build
     open(path, 'w', encoding='utf-8').write(s)
 
 import hashlib
