@@ -38,19 +38,63 @@
   "status": ".m3d-status",
   "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
   "zoom": 1.3,
-  "view": "0.8,1.2,1"
+  "view": "1,0.3,0.3",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    9,
+    0,
+    0
+   ]
+  ]
  },
  "brush": {
   "page": "projects/brush.html",
   "title": "מברשת מקלחת מתארכת",
   "sub": "עיצוב לנגישות | מנגנון הארכה",
-  "seconds": 6,
+  "seconds": 12,
   "sec": ".m3d-sec",
   "stage": ".m3d",
   "status": ".m3d-status",
   "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
   "view": "-1,0.25,0.7",
-  "zoom": 0.9
+  "zoom": 0.9,
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    5.0,
+    0,
+    0
+   ],
+   [
+    6.8,
+    200,
+    0
+   ],
+   [
+    10.9,
+    200,
+    0
+   ],
+   [
+    11.9,
+    0,
+    0
+   ],
+   [
+    12,
+    0,
+    0
+   ]
+  ]
  },
  "zipper": {
   "page": "projects/zipper.html",
@@ -98,12 +142,12 @@
     0
    ],
    [
-    7.6,
+    8.6,
     0,
     0
    ],
    [
-    9.0,
+    9.6,
     0,
     125
    ],
@@ -113,7 +157,7 @@
     125
    ],
    [
-    13.4,
+    13.3,
     0,
     0
    ],
