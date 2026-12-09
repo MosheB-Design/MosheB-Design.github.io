@@ -1,0 +1,92 @@
+{
+ "flatfold": {
+  "page": "projects/flatfold.html",
+  "title": "FLATFOLD",
+  "sub": "פרויקט גמר | עיצוב מחדש של הכיסא המתקפל",
+  "seconds": 11,
+  "sec": "#ff3d",
+  "stage": ".ff3d-stage",
+  "status": ".ff3d-status",
+  "hide": ".fw-txt, .ff3d-ctrl, .ff3d-hint, #ff3d > p, #ff3d small, #ff3d p.body",
+  "pre": 0,
+  "clicks": [
+   [
+    6.2,
+    "#ff3d [data-state=\"flat\"]"
+   ]
+  ],
+  "init": "(() => { const c = document.querySelector('#ff3d canvas'); c.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, isPrimary: true })); c.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, isPrimary: true })); })()"
+ },
+ "box": {
+  "page": "projects/box.html",
+  "title": "קופסת נעליים שהופכת למעמד",
+  "sub": "אריזה | שימוש חוזר",
+  "seconds": 15.5,
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
+  "zoom": 1.65
+ },
+ "usb": {
+  "page": "projects/usb.html",
+  "title": "מארז כדורי לדיסק און קי",
+  "sub": "זיווד | מנגנון מכני",
+  "seconds": 9,
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
+  "zoom": 1.35
+ },
+ "brush": {
+  "page": "projects/brush.html",
+  "title": "מברשת מקלחת מתארכת",
+  "sub": "עיצוב לנגישות | מנגנון הארכה",
+  "seconds": 6,
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+ },
+ "zipper": {
+  "page": "projects/zipper.html",
+  "title": "מכשיר עזר לסגירת רוכסן",
+  "sub": "עיצוב לנגישות | ארגונומיה",
+  "seconds": 10.9,
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+ },
+ "lamp": {
+  "page": "projects/lamp.html",
+  "title": "תאורה בהשראה מהטבע",
+  "sub": "עיצוב תאורה | צורה ואור",
+  "seconds": 8.5,
+  "clicks": [
+   [
+    0.0,
+    ".m3d-btn"
+   ],
+   [
+    5.0,
+    ".m3d-btn"
+   ]
+  ],
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+ },
+ "bike": {
+  "page": "projects/bike.html",
+  "title": "אופני איזון מעץ",
+  "sub": "מוצר לילדים | עבודת עץ",
+  "seconds": 7,
+  "sec": ".m3d-sec",
+  "stage": ".m3d",
+  "status": ".m3d-status",
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+ }
+}

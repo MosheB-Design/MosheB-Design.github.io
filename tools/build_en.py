@@ -34,7 +34,13 @@ def tr_tag(tag):
     return re.sub(r'([\w:-]+)="([^"]*)"', rep, tag)
 
 SCRIPT_STRINGS = [("'תמונה מוגדלת'", "'Enlarged image'"), ('aria-label="סגירה"', 'aria-label="Close"'),
-                  ("'<button type=\"button\" aria-label=\"תמונה '+(i+1)+' מתוך '", "'<button type=\"button\" aria-label=\"Image '+(i+1)+' of '")]
+                  ("'<button type=\"button\" aria-label=\"תמונה '+(i+1)+' מתוך '", "'<button type=\"button\" aria-label=\"Image '+(i+1)+' of '"),
+                  # structured data for search engines (home page)
+                  (',"alternateName":"Moshe Bariach"', ''), ('"name":"משה בריח"', '"name":"Moshe Bariach"'),
+                  ('"jobTitle":"מעצב תעשייתי"', '"jobTitle":"Industrial Designer"'),
+                  ('"name":"המכללה הטכנולוגית באר שבע"', '"name":"Technological College of Be\'er Sheva"'),
+                  ('"addressLocality":"באר שבע"', '"addressLocality":"Be\'er Sheva"'),
+                  ('"url":"https://mosheb-design.github.io/"', '"url":"https://mosheb-design.github.io/en/"')]
 
 def translate(src):
     parts = re.split(r'(<script[^>]*>.*?</script>|<[^>]+>)', src, flags=re.S)
