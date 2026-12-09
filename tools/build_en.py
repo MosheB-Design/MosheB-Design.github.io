@@ -126,7 +126,7 @@ def add_switch_to_hebrew(path):
     s = re.sub(r'\n(?:[ \t]*\n)+(?=<link rel="alternate")', '\n', s)   # no blank lines piling up on each build
     open(path, 'w', encoding='utf-8').write(s)
 
-import hashlib
+import hashlib, os
 def bust(path):
     s = open(path, encoding='utf-8').read()
     for css in ('style.css', 'slides.css'):
@@ -139,6 +139,17 @@ for p in pages:
     bust(p)
     add_switch_to_hebrew(p)
     build(p)
+# downloadable files (portfolio PDFs, diploma, contact cards) get a version tag, so a browser that kept an
+# old copy fetches the new one after every rebuild
+def bust_files(path):
+    s = open(path, encoding='utf-8').read(); d = os.path.dirname(path)
+    def rep(m):
+        f = os.path.normpath(os.path.join(d, m.group(1)))
+        return m.group(1) + '?v=' + hashlib.sha1(open(f, 'rb').read()).hexdigest()[:8] if os.path.exists(f) else m.group(0)
+    s2 = re.sub(r'((?:\.\./)*files/[\w.-]+\.(?:pdf|vcf))(?:\?v=[0-9a-f]+)?', rep, s)
+    if s2 != s: open(path, 'w', encoding='utf-8').write(s2)
+for p in pages + ['en/' + p for p in pages]:
+    bust_files(p)
 if missing:
     print('MISSING translations:'); [print(' ', repr(m)) for m in sorted(missing)]; sys.exit(1)
 print('built', len(pages), 'English pages')
