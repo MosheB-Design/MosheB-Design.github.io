@@ -245,12 +245,17 @@ async function start(stage, status) {
   function place(a, p = 0) {
     sph.setFromVector3(dir.clone().applyAxisAngle(Y, a));
     sph.phi = Math.max(0.12, Math.min(Math.PI - 0.12, sph.phi - p));   // tilt: drag down to look from above
-    camera.position.copy(c).add(new THREE.Vector3().setFromSpherical(sph).multiplyScalar(dist));
+    // data-push: extra closeness on top of data-zoom (read every frame, so a recording can move in and out)
+    const D = dist / (+stage.dataset.push || 1);
+    camera.position.copy(c).add(new THREE.Vector3().setFromSpherical(sph).multiplyScalar(D));
     camera.lookAt(c);
-    // data-lift: moves the camera up (+) or down (-), in half frame heights, to centre a movement that is not centred
-    const lift = +stage.dataset.lift || 0;
-    if (lift) { const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion).multiplyScalar(lift * dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
-      camera.position.add(up); camera.lookAt(c.clone().add(up)); }
+    // data-lift: moves the camera up (+) or down (-), in half frame heights, to centre a movement that is not centred;
+    // data-shift: the same sideways (+ moves the view right), in half frame widths
+    const lift = +stage.dataset.lift || 0, shift = +stage.dataset.shift || 0;
+    if (lift || shift) { const tv = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), m = new THREE.Vector3()
+        .addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion), lift * D * tv)
+        .addScaledVector(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), shift * D * tv * camera.aspect);
+      camera.position.add(m); camera.lookAt(c.clone().add(m)); }
   }
 
   let dist = 1;

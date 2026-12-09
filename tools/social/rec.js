@@ -67,6 +67,12 @@ const CSS = `
       return [t, xa + (xb - xa) * e, ya + (yb - ya) * e]; } return K[K.length - 1]; };
     cam.x0 = x0; cam.y0 = y0; cam.ox = cam.oy = cam.px = cam.py = 0;   // ox/oy: how far the drag has been carried by re-grabs
   }
+  // dolly: [[seconds, push, shift, lift], ...] eased keyframes for the viewer's data-push (move in), data-shift (sideways,
+  // half frame widths) and data-lift (up/down, half frame heights): a slow push-in on the part that matters
+  const ease = K => t => { if (t <= K[0][0]) return K[0].slice(1); for (let k = 1; k < K.length; k++) if (t <= K[k][0]) {
+    const a = K[k - 1], b = K[k], u = (t - a[0]) / (b[0] - a[0]), e = u * u * (3 - 2 * u); return a.slice(1).map((v, j) => v + (b[j + 1] - v) * e); }
+    return K[K.length - 1].slice(1); };
+  const dolly = job.dolly ? ease(job.dolly) : null;
   const clicks = new Map((job.clicks || []).map(([t, sel]) => [Math.round(t * FPS), sel]));
   for (let i = 0; i < N; i++) {
     if (clicks.has(i)) await page.evaluate(s => document.querySelector(s).click(), clicks.get(i));
@@ -75,6 +81,7 @@ const CSS = `
         await page.mouse.up(); cam.ox = cam.px; cam.oy = cam.py;              // centre, so a drag can go all the way round
         await page.mouse.move(cam.x0, cam.y0); await page.mouse.down(); }
       await page.mouse.move(cam.x0 + dx - cam.ox, cam.y0 + dy - cam.oy); cam.px = dx; cam.py = dy; }
+    if (dolly) await page.evaluate(([sel, v]) => { const d = document.querySelector(sel).dataset; [d.push, d.shift, d.lift] = v; }, [job.stage, dolly(i / FPS)]);
     await page.clock.runFor(1000 / FPS);
     await page.screenshot({ path: `${out}/f${String(i).padStart(4, '0')}.png` });
   }
