@@ -1,6 +1,6 @@
 import sys, glob, json
 from pypdf import PdfWriter, PdfReader
-from pypdf.generic import NameObject, ArrayObject, DictionaryObject, FloatObject, NullObject
+from pypdf.generic import TextStringObject, NameObject, ArrayObject, DictionaryObject, FloatObject, NullObject
 src, dst = sys.argv[1], sys.argv[2]
 EN = len(sys.argv) > 3 and sys.argv[3] == "en"
 SITE = "mosheb-design.github.io"
@@ -26,6 +26,10 @@ for name, title in NAMES:
             if not act or "/URI" not in act:
                 continue
             uri = str(act["/URI"])
+            if "/files/" in uri:                                 # a downloadable file (the diploma): open it from the live site
+                act[NameObject("/URI")] = TextStringObject(f"https://{SITE}/files/" + uri.split("/files/")[-1].split("?")[0])
+                external += 1
+                continue
             if SITE in uri or "localhost:8765" in uri or uri.startswith("projects/") or uri.startswith("../"):
                 target = uri.split("?")[0].split("#")[0].rstrip("/").split("/")[-1] or "index.html"
                 i = page_of.get(target, 0)
