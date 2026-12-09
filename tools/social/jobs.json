@@ -37,7 +37,8 @@
   "stage": ".m3d",
   "status": ".m3d-status",
   "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
-  "zoom": 1.35
+  "zoom": 1.3,
+  "view": "0.8,1.2,1"
  },
  "brush": {
   "page": "projects/brush.html",
@@ -47,7 +48,9 @@
   "sec": ".m3d-sec",
   "stage": ".m3d",
   "status": ".m3d-status",
-  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
+  "view": "-1,0.25,0.7",
+  "zoom": 0.9
  },
  "zipper": {
   "page": "projects/zipper.html",
@@ -83,10 +86,42 @@
   "page": "projects/bike.html",
   "title": "אופני איזון מעץ",
   "sub": "מוצר לילדים | עבודת עץ",
-  "seconds": 7,
+  "seconds": 14,
   "sec": ".m3d-sec",
   "stage": ".m3d",
   "status": ".m3d-status",
-  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn"
+  "hide": ".m3d-sec > .lab, .m3d-sec > .lead, .m3d-hint, .m3d-btn",
+  "cam": [
+   [
+    0,
+    0,
+    0
+   ],
+   [
+    7.6,
+    0,
+    0
+   ],
+   [
+    9.0,
+    0,
+    125
+   ],
+   [
+    12.0,
+    0,
+    125
+   ],
+   [
+    13.4,
+    0,
+    0
+   ],
+   [
+    14,
+    0,
+    0
+   ]
+  ]
  }
 }

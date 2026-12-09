@@ -38,6 +38,7 @@ const CSS = `
   await page.clock.pauseAt(new Date('2026-12-01T10:00:30Z'));     // from here the page's time moves only when we say so
   await page.addStyleTag({ content: CSS });
   if (job.zoom) await page.evaluate(([sel, z]) => { document.querySelector(sel).dataset.zoom = z; }, [job.stage, job.zoom]);   // closer than on the site
+  if (job.view) await page.evaluate(([sel, v]) => { document.querySelector(sel).dataset.view = v; }, [job.stage, job.view]);   // another camera angle
   await page.evaluate(j => {
     const s = document.querySelector(j.sec);
     s.insertAdjacentHTML('beforeend', `<div class="li-head"><h1>${j.title}</h1><p>${j.sub}</p></div>
@@ -54,9 +55,21 @@ const CSS = `
   if (job.init) await page.evaluate(job.init);                    // e.g. stop the auto-rotation so the clip loops seamlessly
   await page.clock.runFor(job.pre ?? 500);
   // clicks: [[seconds, button selector], ...] – e.g. the lamp's press button, FLATFOLD's flat / open buttons
+  // cam: [[seconds, dx, dy], ...] keyframes of a mouse drag held for the whole clip (dx turns the model, dy > 0 looks
+  // from above); eased between keyframes. The drag starts with a 1px nudge so the viewer's own slow sway stops.
+  let cam = null;
+  if (job.cam) {
+    const box = await page.locator(job.stage).boundingBox(), x0 = box.x + box.width / 2, y0 = box.y + box.height / 2;
+    await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x0 + 1, y0); await page.mouse.move(x0, y0);
+    cam = t => { const K = job.cam; if (t <= K[0][0]) return K[0]; for (let k = 1; k < K.length; k++) if (t <= K[k][0]) {
+      const [ta, xa, ya] = K[k - 1], [tb, xb, yb] = K[k], u = (t - ta) / (tb - ta), e = u * u * (3 - 2 * u);
+      return [t, xa + (xb - xa) * e, ya + (yb - ya) * e]; } return K[K.length - 1]; };
+    cam.x0 = x0; cam.y0 = y0;
+  }
   const clicks = new Map((job.clicks || []).map(([t, sel]) => [Math.round(t * FPS), sel]));
   for (let i = 0; i < N; i++) {
     if (clicks.has(i)) await page.evaluate(s => document.querySelector(s).click(), clicks.get(i));
+    if (cam) { const [, dx, dy] = cam(i / FPS); await page.mouse.move(cam.x0 + dx, cam.y0 + dy); }
     await page.clock.runFor(1000 / FPS);
     await page.screenshot({ path: `${out}/f${String(i).padStart(4, '0')}.png` });
   }
