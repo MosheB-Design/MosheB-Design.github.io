@@ -109,6 +109,9 @@ async function start() {
   controls.autoRotate = !reduce;
   controls.autoRotateSpeed = 0.6;
   renderer.domElement.addEventListener('pointerdown', () => { controls.autoRotate = false; });
+  // The mouse wheel scrolls the page, also over the chair; zoom is Ctrl + wheel, or a two-finger pinch (a trackpad pinch
+  // arrives as a wheel event with ctrlKey). Caught on the stage, before it reaches OrbitControls on the canvas.
+  stage.addEventListener('wheel', e => { if (!e.ctrlKey) e.stopPropagation(); }, { capture: true, passive: true });
 
   function resize() {
     const w = stage.clientWidth, h = stage.clientHeight;

@@ -54,7 +54,7 @@ T = {
 "אותו עיקרון מתאים לקופסאות בכל מידה, וגם לאריזות של מוצרים אחרים, למשל קופסת איפור או קופסת שעון שהופכות למעמד.": "The same principle works for boxes of any size, and for packaging of other products too, such as a makeup box or a watch box that becomes a stand.",
 "אחסון": "Storage", "איך זה עובד": "How it works", "אימייל": "Email",
 "אני רואה בכל מוצר הזדמנות לשיפור: מזהה מה לא עובד כמו שצריך, ומחפש את הפתרון הפשוט והמדויק ביותר. מה שמניע אותי הוא הסקרנות להבין איך דברים עובדים. המפגש בין חומר, טכנולוגיה ותנועה הוא המקום שבו אני מרגיש בבית.": "I see every product as an opportunity for improvement: I spot what doesn't work as it should and look for the simplest, most precise solution. What drives me is curiosity about how things work. The meeting point of material, technology and movement is where I feel at home.",
-"אפשר לעבור בין שטוח לפתוח בכפתורים או בפס · גוררים לצדדים כדי לסובב · גלגלת או צביטה בשתי אצבעות כדי להתקרב": "Switch between flat and open with the buttons or the slider · Drag sideways to rotate · Scroll or pinch to zoom",
+"אפשר לעבור בין שטוח לפתוח בכפתורים או בפס · גוררים לצדדים כדי לסובב · Ctrl + גלגלת או צביטה בשתי אצבעות כדי להתקרב": "Switch between flat and open with the buttons or the slider · Drag sideways to rotate · Ctrl + scroll or pinch to zoom",
 "ארגונומיה": "Ergonomics", "ארגונומיה | מזיגה מבוקרת": "Ergonomics | Controlled pouring", "אריזה": "Packaging", "אריזה | שימוש חוזר": "Packaging | Reuse",
 "אשמח לשמוע על משרות ופרויקטים בתחום העיצוב התעשייתי.": "I'd be glad to hear about jobs and projects in industrial design.",
 "באר שבע": "Be'er Sheva", "בדיקה ושינויים": "Testing and changes",
