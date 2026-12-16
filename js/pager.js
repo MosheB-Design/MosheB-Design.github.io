@@ -101,6 +101,19 @@
         z.classList.add('pg-gap');
       }
     }
+    // at the very end of the page (the links to other projects), the last part may not show cut off above them
+    var L = units[units.length - 1];
+    for (var q = 0; SPACED && L && !inRow(L.z) && q < 3; q++) {   // margins can merge with the next one's: check again
+      var TL = targets().pop(), max = document.documentElement.scrollHeight - innerHeight,
+          bot = [].reduce.call(L.z.querySelectorAll('*'), function (m, e) {   // what is drawn, even past the part's own box
+            var r = e.getBoundingClientRect(); return r.width && r.height ? Math.max(m, r.bottom + scrollY) : m;
+          }, TL.b),
+          peek = Math.ceil(bot - (max + head()) + 8);
+      if (!(max > TL.t + 4 && peek > 0)) break;
+      var zr = L.z.closest(ROOTS) || L.z;   // the part's own section, so the space is not lost inside it
+      zr.style.marginBottom = (parseFloat(getComputedStyle(zr).marginBottom) || 0) + peek + 'px';
+      zr.classList.add('pg-gap');
+    }
   }
 
   // an element that shares its row with others (a card in a grid of cards)
@@ -126,7 +139,8 @@
     var y = base == null ? scrollY : base, H = head(), A = innerHeight - H, max = document.documentElement.scrollHeight - innerHeight,
         T = [], i = 0, to;
     // stops in page order; parts that start at the same place (a picture beside its text) are one stop
-    [{ t: 0, b: 0 }].concat(targets()).sort(function (p, q) { return p.t - q.t; }).forEach(function (s) {
+    // a part already whole on the first screen needs no stop of its own
+    [{ t: 0, b: 0 }].concat(targets().filter(function (s) { return !(s.b <= innerHeight - 8); })).sort(function (p, q) { return p.t - q.t; }).forEach(function (s) {
       var last = T[T.length - 1];
       if (last && s.t - last.t < 60) last.b = Math.max(last.b, s.b); else T.push(s);
     });
@@ -136,7 +150,8 @@
       else to = i + 1 < T.length ? T[i + 1].t : max;
       if (i + 1 < T.length) to = Math.min(to, T[i + 1].t);
     } else {
-      if (y > T[i].t + 4) to = Math.max(T[i].t, y - A * 0.85, i > 0 && T[i].b > y ? T[i].t : -1);
+      if (y > T[i].t + 4) to = T[i].b < y + H + 8 ? T[i].t   // past the end of the part (the page's last screen): back to it whole
+                            : Math.max(T[i].t, y - A * 0.85, i > 0 && T[i].b > y ? T[i].t : -1);
       else to = i > 0 ? Math.max(T[i - 1].t, Math.min(T[i - 1].b - innerHeight + 24, T[i].t - A * 0.85)) : 0;
     }
     // never move against the wheel: fall back to the nearest stop in its direction
