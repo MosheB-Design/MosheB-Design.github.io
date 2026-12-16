@@ -290,7 +290,15 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 .ff3d-box { background: var(--panel); padding: 16px; margin-top: 24px; }
 .ff3d-stage { position: relative; height: clamp(320px, 52vw, 560px); cursor: grab; touch-action: pan-y; }
 .ff3d-stage:active { cursor: grabbing; }
-@media (min-width: 900px) { .ff3d-stage { height: clamp(200px, calc(100vh - 420px), 560px); } }
+/* computer: the controls stand in a column beside the chair, so the chair gets the full height of the screen */
+@media (min-width: 900px) {
+  .ff3d-box { display: grid; grid-template-columns: 1fr 250px; grid-template-rows: 1fr auto; gap: 18px 28px; }
+  .ff3d-box .ff3d-stage { grid-column: 1; grid-row: 1 / 3; height: clamp(320px, calc(100vh - 370px), 640px); }
+  .ff3d-box .ff3d-ctrl { grid-column: 2; grid-row: 1; align-self: end; flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-top: 0; gap: 18px; }
+  .ff3d-box .ff3d-ctrl .ff3d-parts { display: grid; grid-template-columns: 1fr 1fr; }
+  .ff3d-box .ff3d-slide { flex: 0 0 auto; max-width: none; }
+  .ff3d-box .ff3d-hint { grid-column: 2; grid-row: 2; margin: 0; line-height: 1.6; }
+}
 /* the page moves one part at a time on a computer (js/pager.js), so the parts need less space between them */
 @media (min-width: 901px) { .pg .fw-sec { padding: 36px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
   .pg .fw-mimg { height: clamp(180px, calc(100vh - 420px), 340px); } .pg .fw-mimg img { max-height: clamp(180px, calc(100vh - 420px), 340px); }

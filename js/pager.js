@@ -11,7 +11,7 @@
   var SPACED = !!document.querySelector('.deck');   // project pages: each part alone on the screen, centred
   var ROOTS = '.intro, .projects, .about, .contact-sec, .fw > .fw-sec, .desk > section',
       MIN_W = 0.6,           // a part may be narrowed to this share of its width to fit the screen
-      units = [], busy = false, lock = false, lastT = 0, lastMag = 0;
+      units = [], busy = false, lock = false, lastT = 0, lastMag = 0, pending = 0;
 
   function head() { var t = document.querySelector('header.top'); return t ? t.offsetHeight : 0; }
   function avail() { return innerHeight - head(); }
@@ -124,7 +124,12 @@
 
   function go(dir) {
     var y = scrollY, H = head(), A = innerHeight - H, max = document.documentElement.scrollHeight - innerHeight,
-        T = [{ t: 0, b: 0 }].concat(targets()), i = 0, to;
+        T = [], i = 0, to;
+    // stops in page order; parts that start at the same place (a picture beside its text) are one stop
+    [{ t: 0, b: 0 }].concat(targets()).sort(function (p, q) { return p.t - q.t; }).forEach(function (s) {
+      var last = T[T.length - 1];
+      if (last && s.t - last.t < 60) last.b = Math.max(last.b, s.b); else T.push(s);
+    });
     for (var k = 0; k < T.length; k++) if (T[k].t <= y + 4) i = k;
     if (dir > 0) {
       if (T[i].b > y + innerHeight + 80) to = Math.min(y + A * 0.85, T[i].b - innerHeight + 24);   // the rest of a tall part
@@ -134,6 +139,9 @@
       if (y > T[i].t + 4) to = Math.max(T[i].t, y - A * 0.85, i > 0 && T[i].b > y ? T[i].t : -1);
       else to = i > 0 ? Math.max(T[i - 1].t, Math.min(T[i - 1].b - innerHeight + 24, T[i].t - A * 0.85)) : 0;
     }
+    // never move against the wheel: fall back to the nearest stop in its direction
+    if (dir > 0 && !(to > y + 2)) to = (T.filter(function (s) { return s.t > y + 4; })[0] || { t: max }).t;
+    if (dir < 0 && !(to < y - 2)) to = (T.filter(function (s) { return s.t < y - 4; }).pop() || { t: 0 }).t;
     to = Math.max(0, Math.min(max, Math.round(to)));
     if (Math.abs(to - y) > 2) glide(to);
   }
@@ -144,7 +152,8 @@
     (function step(now) {
       var p = Math.min(1, (now - t0) / dur), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
       scrollTo({ top: from + d * e, behavior: 'instant' });
-      if (p < 1) requestAnimationFrame(step); else { busy = false; lastT = performance.now(); }
+      if (p < 1) requestAnimationFrame(step);
+      else { busy = false; lastT = performance.now(); if (pending) { var d2 = pending; pending = 0; lock = false; go(d2); } }
     })(t0);
   }
 
@@ -162,7 +171,7 @@
     e.preventDefault();
     var now = performance.now(), gap = now - lastT, mag = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
     lastT = now;
-    if (busy) { lastMag = mag; return; }
+    if (busy) { if (gap > 220) pending = e.deltaY > 0 ? 1 : -1; lastMag = mag; return; }   // a new turn during a glide comes next
     // the tail of the same swipe (trackpad momentum, or a quick spin of the wheel) moves nothing more
     if (lock && gap < 200 && !(mag > 20 && mag > lastMag * 1.8)) { lastMag = mag; return; }
     lastMag = mag; lock = false;
