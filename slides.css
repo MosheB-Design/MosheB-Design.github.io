@@ -188,7 +188,7 @@
 .fw-proto + .fw-proto { border-top: 1px solid #C9BEB7; }
 .fw-proto .fw-sub { align-self: center; }
 .fw-protoimgs { gap: 48px; max-height: none; }
-.fw-dims { max-width: 1060px; margin: 8px auto 40px; gap: 48px; }
+.fw .fw-dims { max-width: 1280px; margin: 16px auto 0; }
 .fw-thick { max-width: 1000px; margin: 0 auto; }
 .fw-seq { margin: 8px 0 48px; }
 .fw-seq figcaption { text-align: center; }

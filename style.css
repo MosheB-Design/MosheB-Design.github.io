@@ -290,11 +290,12 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
 .ff3d-box { background: var(--panel); padding: 16px; margin-top: 24px; }
 .ff3d-stage { position: relative; height: clamp(320px, 52vw, 560px); cursor: grab; touch-action: pan-y; }
 .ff3d-stage:active { cursor: grabbing; }
-@media (min-width: 900px) { .ff3d-stage { height: clamp(260px, calc(100vh - 360px), 560px); } }
+@media (min-width: 900px) { .ff3d-stage { height: clamp(200px, calc(100vh - 420px), 560px); } }
 /* the page moves one part at a time on a computer (js/pager.js), so the parts need less space between them */
 @media (min-width: 901px) { .pg .fw-sec { padding: 36px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
-  .pg .fw-dims { margin-bottom: 20px; max-width: min(1060px, calc((100vh - 450px) * 2.9)); }   /* the drawings keep to the screen height */
-  .pg .fw-thick { max-width: 780px; } }
+  .pg .fw-mimg { height: clamp(180px, calc(100vh - 420px), 340px); } .pg .fw-mimg img { max-height: clamp(180px, calc(100vh - 420px), 340px); }
+  .pg .fw-protoimgs img { height: min(560px, calc(100vh - 300px)); }
+  .pg .fw .fw-dims { max-width: min(100%, calc((100vh - 330px) * 2.16)); }   /* the drawings keep to the screen height */ }
 .ff3d-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .ff3d-status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; font-size: 15px; color: var(--ochre-text); }
 .ff3d-parts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
