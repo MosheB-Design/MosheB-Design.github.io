@@ -81,6 +81,11 @@
     var A = avail() - 64, roots = [].filter.call(document.querySelectorAll(ROOTS), shown);
     roots.forEach(function (el, n) {
       var lead = n === 0 ? box(el).t - head() : 0;      // the page title above the first part
+      // a slide is already scaled to the screen by the page itself; narrowing it again would cut its right side
+      if (el.matches('.desk > .sl')) {
+        var sl = el.querySelector('.slide') || el;   // the slide itself, without the space and line above it
+        units.push({ a: el, top: sl, z: el, pad: 0, zero: n === 0 && lead > 0 && box(el).b <= innerHeight - 8 }); return;
+      }
       if (n === 0 && lead > 0 && fit(el, A - lead)) { units.push({ a: el, z: el, pad: 0, zero: true }); return; }
       if (fit(el, A)) units.push({ a: el, z: el, pad: 0 });
       else split(el, A, units, el);
@@ -100,19 +105,6 @@
         z.style.marginBottom = (parseFloat(getComputedStyle(z).marginBottom) || 0) + need + 'px';
         z.classList.add('pg-gap');
       }
-    }
-    // at the very end of the page (the links to other projects), the last part may not show cut off above them
-    var L = units[units.length - 1];
-    for (var q = 0; SPACED && L && !inRow(L.z) && q < 3; q++) {   // margins can merge with the next one's: check again
-      var TL = targets().pop(), max = document.documentElement.scrollHeight - innerHeight,
-          bot = [].reduce.call(L.z.querySelectorAll('*'), function (m, e) {   // what is drawn, even past the part's own box
-            var r = e.getBoundingClientRect(); return r.width && r.height ? Math.max(m, r.bottom + scrollY) : m;
-          }, TL.b),
-          peek = Math.ceil(bot - (max + head()) + 8);
-      if (!(max > TL.t + 4 && peek > 0)) break;
-      var zr = L.z.closest(ROOTS) || L.z;   // the part's own section, so the space is not lost inside it
-      zr.style.marginBottom = (parseFloat(getComputedStyle(zr).marginBottom) || 0) + peek + 'px';
-      zr.classList.add('pg-gap');
     }
   }
 
