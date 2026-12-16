@@ -296,14 +296,14 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   .ff3d > .fw-txt { grid-column: 1; grid-row: 1; z-index: 1; align-self: start; margin: 0; padding: 30px 24px 0 0; }
   .ff3d > .ff3d-box { grid-column: 1 / 3; grid-row: 1; margin-top: 0; }
   .ff3d-box { display: grid; grid-template-columns: 264px 1fr; grid-template-rows: 1fr auto; gap: 18px 28px; }
-  .ff3d-box .ff3d-stage { grid-column: 2; grid-row: 1 / 3; height: clamp(360px, calc(100vh - 240px), 720px); }
+  .ff3d-box .ff3d-stage { grid-column: 2; grid-row: 1 / 3; height: clamp(360px, calc(100vh - 196px), 760px); }
   .ff3d-box .ff3d-ctrl { grid-column: 1; grid-row: 1; align-self: end; flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin-top: 0; gap: 18px; }
   .ff3d-box .ff3d-ctrl .ff3d-parts { display: grid; grid-template-columns: 1fr 1fr; }
   .ff3d-box .ff3d-slide { flex: 0 0 auto; max-width: none; }
   .ff3d-box .ff3d-hint { grid-column: 1; grid-row: 2; margin: 0; line-height: 1.6; }
 }
 /* the page moves one part at a time on a computer (js/pager.js), so the parts need less space between them */
-@media (min-width: 901px) { .pg .fw-sec { padding: 36px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
+@media (min-width: 901px) { html.pg { overflow-anchor: none; } .pg .fw-sec { padding: 36px 0; } .pg .ff3d.fw-sec { padding: 14px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
   .pg .fw-mimg { height: clamp(180px, calc(100vh - 420px), 340px); } .pg .fw-mimg img { max-height: clamp(180px, calc(100vh - 420px), 340px); }
   .pg .fw-protoimgs img { height: min(560px, calc(100vh - 300px)); }
   .pg .fw .fw-dims { max-width: min(100%, calc((100vh - 330px) * 2.16)); }   /* the drawings keep to the screen height */ }

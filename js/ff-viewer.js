@@ -101,8 +101,8 @@ async function start() {
   controls.enablePan = false;
   // On touch screens let vertical swipes scroll the page; horizontal drags rotate, two fingers zoom.
   renderer.domElement.style.touchAction = 'pan-y';
-  controls.target.set(c.x, 0.6, c.z);
-  camera.position.set(c.x - 1.45, 1.08, c.z + 1.88);   // close enough that the chair fills the frame
+  controls.target.set(c.x, 0.64, c.z);
+  camera.position.set(c.x - 1.6, 1.18, c.z + 2.07);   // close enough that the chair fills the frame
   controls.minDistance = 1.2;
   controls.maxDistance = 6;
   controls.maxPolarAngle = Math.PI * 0.53;

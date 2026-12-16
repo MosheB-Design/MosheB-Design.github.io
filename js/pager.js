@@ -197,7 +197,15 @@
   });
 
   var rt;
-  function rebuild() { clearTimeout(rt); rt = setTimeout(build, 120); }
+  // pictures that load later change the page; the part on screen stays exactly where it was
+  function settle() {
+    if (busy) { rt = setTimeout(settle, 150); return; }
+    var y = scrollY, k = -1, T = targets();
+    for (var i = 0; i < T.length; i++) if (Math.abs(T[i].t - y) < 3) k = i;
+    build();
+    if (k >= 0) { var n = targets()[k]; if (n && Math.abs(n.t - scrollY) > 1) scrollTo({ top: n.t, behavior: 'instant' }); }
+  }
+  function rebuild() { clearTimeout(rt); rt = setTimeout(settle, 120); }
   addEventListener('resize', rebuild);
   addEventListener('load', rebuild);
   document.addEventListener('load', function (e) { if (e.target.tagName === 'IMG') rebuild(); }, true);   // lazy pictures
