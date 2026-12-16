@@ -9,7 +9,7 @@
 
   document.documentElement.classList.add('pg');
   var SPACED = !!document.querySelector('.deck');   // project pages: each part alone on the screen, centred
-  var ROOTS = '.intro, .projects, .about, .contact-sec, .fw > .fw-sec, .fw > .m3d-sec, .desk > section',
+  var ROOTS = '.intro, .projects, .about, .contact-sec, .fw > .fw-sec, .fw > .m3d-sec, .desk > section, .deck > section.bx',
       MIN_W = 0.6,           // a part may be narrowed to this share of its width to fit the screen
       units = [], busy = false, lock = false, lastT = 0, lastMag = 0, goal = 0, vel = 0, gdir = 0, lastAccept = 0;
 
