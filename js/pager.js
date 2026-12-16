@@ -11,7 +11,7 @@
   var SPACED = !!document.querySelector('.deck');   // project pages: each part alone on the screen, centred
   var ROOTS = '.intro, .projects, .about, .contact-sec, .fw > .fw-sec, .desk > section',
       MIN_W = 0.6,           // a part may be narrowed to this share of its width to fit the screen
-      units = [], busy = false, lock = false, lastT = 0, lastMag = 0, pending = 0;
+      units = [], busy = false, lock = false, lastT = 0, lastMag = 0, goal = 0, vel = 0, gdir = 0, lastAccept = 0;
 
   function head() { var t = document.querySelector('header.top'); return t ? t.offsetHeight : 0; }
   function avail() { return innerHeight - head(); }
@@ -122,8 +122,8 @@
     });
   }
 
-  function go(dir) {
-    var y = scrollY, H = head(), A = innerHeight - H, max = document.documentElement.scrollHeight - innerHeight,
+  function go(dir, base) {
+    var y = base == null ? scrollY : base, H = head(), A = innerHeight - H, max = document.documentElement.scrollHeight - innerHeight,
         T = [], i = 0, to;
     // stops in page order; parts that start at the same place (a picture beside its text) are one stop
     [{ t: 0, b: 0 }].concat(targets()).sort(function (p, q) { return p.t - q.t; }).forEach(function (s) {
@@ -143,18 +143,22 @@
     if (dir > 0 && !(to > y + 2)) to = (T.filter(function (s) { return s.t > y + 4; })[0] || { t: max }).t;
     if (dir < 0 && !(to < y - 2)) to = (T.filter(function (s) { return s.t < y - 4; }).pop() || { t: 0 }).t;
     to = Math.max(0, Math.min(max, Math.round(to)));
-    if (Math.abs(to - y) > 2) glide(to);
+    if (Math.abs(to - y) > 2) glide(to, dir);
   }
 
-  function glide(to) {
-    var from = scrollY, d = to - from, dur = Math.max(480, Math.min(820, 380 + Math.abs(d) * 0.45)), t0 = performance.now();
-    busy = lock = true;
+  // a spring follows the goal, so a new turn of the wheel mid-way changes course at once, smoothly
+  function glide(to, dir) {
+    goal = to; gdir = dir; lastAccept = performance.now();
+    if (busy) return;
+    busy = lock = true; vel = 0;
+    var y = scrollY, prev = performance.now(), W = 13;
     (function step(now) {
-      var p = Math.min(1, (now - t0) / dur), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-      scrollTo({ top: from + d * e, behavior: 'instant' });
-      if (p < 1) requestAnimationFrame(step);
-      else { busy = false; lastT = performance.now(); if (pending) { var d2 = pending; pending = 0; lock = false; go(d2); } }
-    })(t0);
+      var dt = Math.min(0.032, (now - prev) / 1000); prev = now;
+      vel += (W * W * (goal - y) - 2 * W * vel) * dt; y += vel * dt;
+      if (Math.abs(goal - y) < 2.5 && Math.abs(vel) < 60) { scrollTo({ top: goal, behavior: 'instant' }); busy = false; lastT = performance.now(); return; }
+      scrollTo({ top: y, behavior: 'instant' });
+      requestAnimationFrame(step);
+    })(prev);
   }
 
   function scrollsItself(el) {
@@ -171,21 +175,25 @@
     e.preventDefault();
     var now = performance.now(), gap = now - lastT, mag = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : 1);
     lastT = now;
-    if (busy) { if (gap > 220) pending = e.deltaY > 0 ? 1 : -1; lastMag = mag; return; }   // a new turn during a glide comes next
+    if (busy) {   // a turn during a glide takes effect now: reverse, or go on to the part after the one on its way
+      var dir = e.deltaY > 0 ? 1 : -1;
+      if (dir !== gdir ? mag >= 4 || gap > 160 : gap > 160 || (mag >= 50 && now - lastAccept > 170)) go(dir, dir === gdir ? goal : null);
+      lastMag = mag; return;
+    }
     // the tail of the same swipe (trackpad momentum, or a quick spin of the wheel) moves nothing more
-    if (lock && gap < 200 && !(mag > 20 && mag > lastMag * 1.8)) { lastMag = mag; return; }
+    if (lock && gap < 200 && !(mag > 20 && mag > lastMag * 1.8) && !(mag >= 50 && gap > 90)) { lastMag = mag; return; }
     lastMag = mag; lock = false;
     if (mag >= 1) go(e.deltaY > 0 ? 1 : -1);
   }, { passive: false, capture: true });
 
   addEventListener('keydown', function (e) {
-    if (e.ctrlKey || e.metaKey || e.altKey || busy || !mq.matches) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || !mq.matches) return;
     var t = e.target, tag = t && t.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
     var k = e.key, dir = k === 'PageDown' || k === 'ArrowDown' || (k === ' ' && !e.shiftKey) ? 1
             : k === 'PageUp' || k === 'ArrowUp' || (k === ' ' && e.shiftKey) ? -1 : 0;
     if (!dir || (k === ' ' && tag === 'BUTTON') || (k === ' ' && tag === 'A')) return;
-    e.preventDefault(); go(dir);
+    e.preventDefault(); go(dir, busy && dir === gdir ? goal : null);
   });
 
   var rt;

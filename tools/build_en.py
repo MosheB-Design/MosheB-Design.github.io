@@ -135,7 +135,7 @@ def add_switch_to_hebrew(path):
 import hashlib, os
 def bust(path):
     s = open(path, encoding='utf-8').read()
-    for css in ('style.css', 'slides.css'):
+    for css in ('style.css', 'slides.css', 'js/pager.js'):
         h = hashlib.sha1(open(css, 'rb').read()).hexdigest()[:8]
         s = re.sub(re.escape(css) + r'\?v=[0-9a-f]+', f'{css}?v={h}', s)
     open(path, 'w', encoding='utf-8').write(s)

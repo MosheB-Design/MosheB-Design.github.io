@@ -172,6 +172,16 @@
 .fw-cols .fw-txt { margin-bottom: 36px; }
 .fw-row { display: grid; gap: 28px; align-items: end; }
 .fw-pair { max-width: 920px; margin: 8px auto 0; }
+/* the problem and the solution: words on the right, the two photos large beside them */
+@media (min-width: 901px) {
+  .fw-ps { display: grid; grid-template-columns: 4fr 7fr; gap: 56px; align-items: center; }
+  .fw-ps .fw-cols { display: block; margin: 0; }
+  .fw-ps .fw-cols .fw-txt { margin-bottom: 0; }
+  .fw-ps .fw-cols .fw-txt + .fw-txt { margin-top: 40px; }
+  .fw-ps .fw-pair { display: flex; justify-content: center; gap: 24px; max-width: none; margin: 0; }
+  .fw-ps .fw-pair .fig { flex: 0 1 auto; margin: 0; }
+  .fw-ps .fw-pair img { display: block; width: auto; max-width: 100%; height: min(calc(100vh - 230px), 720px); object-fit: cover; }
+}
 .fw-models { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin-bottom: 56px; }
 .fw-models figure > img { aspect-ratio: 232 / 268; object-fit: contain; background: #D1C7C1; padding: 24px; box-sizing: border-box; }
 .fw-sub { margin: 0 0 20px; }
