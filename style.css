@@ -306,7 +306,7 @@ main:has(> .contact-sec:last-child) + .site-foot { padding-top: 0; }
   .ff3d-box .ff3d-hint { grid-column: 1; grid-row: 2; margin: 0; line-height: 1.6; }
 }
 /* the page moves one part at a time on a computer (js/pager.js), so the parts need less space between them */
-@media (min-width: 901px) { html.pg { overflow-anchor: none; } .pg .fw-sec { padding: 36px 0; } .pg .ff3d.fw-sec { padding: 14px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
+@media (min-width: 901px) { html.pg { overflow-anchor: none; } .pg .fw-sec { padding: 36px 0; } .pg .ff3d.fw-sec { padding: 14px 0; } .pg .fw > .m3d-sec { padding: 36px 0; } .pg .fw-sec:first-child { padding-top: 24px; }
   .pg .fw-mimg { height: clamp(180px, calc(100vh - 470px), 340px); } .pg .fw-mimg img { max-height: clamp(180px, calc(100vh - 470px), 340px); } .pg .fw-panel { padding: 26px 28px 22px; }
   .pg .fw-protoimgs img { height: min(560px, calc(100vh - 300px)); }
   .pg .fw .fw-dims { max-width: min(100%, calc((100vh - 330px) * 2.16)); }   /* the drawings keep to the screen height */ }

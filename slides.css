@@ -154,6 +154,7 @@
 @media (max-width: 760px) { .fw { display: none; } }
 .fw-sec { padding: 64px 0; border-top: 1px solid #B3A69E; }
 .fw-sec:first-child { border-top: 0; padding-top: 40px; }
+.fw > .m3d-sec { max-width: none; padding: 64px 0; border-top: 1px solid #B3A69E; }
 .fw figure { margin: 0; }
 .fw img { display: block; width: 100%; height: auto; }
 .fw figcaption { font-size: 15px; color: #4A423D; margin-top: 12px; line-height: 1.5; }

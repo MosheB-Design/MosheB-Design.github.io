@@ -10,7 +10,9 @@ document.querySelectorAll('.m3d-sec').forEach(sec => {
   const deskAnchor = document.querySelector(sec.dataset.afterDesk || '.desk .sl');
   const phoneAnchor = document.querySelector(sec.dataset.afterPhone || '.pm > .fig');
   function place() {
-    const a = narrow.matches ? phoneAnchor : deskAnchor;
+    // the phone layout can be hidden while the screen still counts as narrow (a tablet): use the one shown
+    const shown = el => el && el.offsetParent !== null;
+    const a = narrow.matches && shown(phoneAnchor) ? phoneAnchor : shown(deskAnchor) ? deskAnchor : phoneAnchor;
     if (a && a.nextElementSibling !== sec) a.after(sec);
   }
   place();
